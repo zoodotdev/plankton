@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "files": ["conformance/sync.ts", "conformance/profiles.ts"]
+}

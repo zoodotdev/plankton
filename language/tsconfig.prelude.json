@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "files": [".lake/prelude.ts", "messaging/run.ts"]
+}

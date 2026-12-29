@@ -1,0 +1,171 @@
+name = "plankton"
+defaultTargets = ["StableOrder", "IndexIR", "ChangeCases", "OrderedCode", "Ordered", "TapePolicy", "Complexity", "MeasuredTests", "Adaptive", "IndexedEngine", "Measured", "MeasuredTree", "IndexedTests", "IndexedBench", "Indexed", "IndexedCursor", "IncrementalTests", "IncrementalBench", "Incremental", "ChangeExample", "Change", "Independence", "Algebra", "PlanktonPrelude", "PlanktonStdLib", "NativeScopes", "SharedOwnership", "VersionScope", "TypeScriptPlatforms", "TypeScriptSnapshots", "Profiles", "TypeScriptSync", "TinyPulse", "Synchronous", "Plankton", "Workspace", "TypeScript", "TypeScriptRuntime", "RuntimeIR", "TypeScriptIR", "Diagram", "Rust", "Elm", "Interface", "Platform", "Platforms", "Link", "WorkspaceHosts", "Portability", "Laws", "Conformance", "RegistryLaws", "Planning", "Lifecycle", "Instructions"]
+
+[[lean_lib]]
+name = "Plankton"
+
+[[lean_lib]]
+name = "Workspace"
+
+[[lean_lib]]
+name = "TypeScript"
+
+[[lean_lib]]
+name = "Diagram"
+
+[[lean_lib]]
+name = "Rust"
+
+[[lean_lib]]
+name = "Elm"
+
+[[lean_lib]]
+name = "Interface"
+
+[[lean_lib]]
+name = "Platform"
+
+[[lean_lib]]
+name = "Platforms"
+
+[[lean_lib]]
+name = "Link"
+
+[[lean_lib]]
+name = "WorkspaceHosts"
+
+[[lean_lib]]
+name = "Portability"
+
+[[lean_lib]]
+name = "Laws"
+
+[[lean_lib]]
+name = "Conformance"
+
+[[lean_lib]]
+name = "RegistryLaws"
+
+[[lean_lib]]
+name = "Planning"
+
+[[lean_lib]]
+name = "Lifecycle"
+
+[[lean_lib]]
+name = "Instructions"
+
+[[lean_lib]]
+name = "TypeScriptRuntime"
+
+[[lean_lib]]
+name = "RuntimeIR"
+
+[[lean_lib]]
+name = "TypeScriptIR"
+
+[[lean_lib]]
+name = "Synchronous"
+
+[[lean_lib]]
+name = "TinyPulse"
+
+[[lean_lib]]
+name = "TypeScriptSync"
+
+[[lean_lib]]
+name = "Profiles"
+
+[[lean_lib]]
+name = "TypeScriptSnapshots"
+
+[[lean_lib]]
+name = "TypeScriptPlatforms"
+
+[[lean_lib]]
+name = "VersionScope"
+
+[[lean_lib]]
+name = "SharedOwnership"
+
+[[lean_lib]]
+name = "NativeScopes"
+
+[[lean_lib]]
+name = "PlanktonPrelude"
+
+[[lean_lib]]
+name = "PlanktonStdLib"
+
+[[lean_lib]]
+name = "Algebra"
+
+[[lean_lib]]
+name = "Independence"
+
+[[lean_lib]]
+name = "Change"
+
+[[lean_lib]]
+name = "ChangeExample"
+
+[[lean_lib]]
+name = "Incremental"
+
+[[lean_lib]]
+name = "IncrementalTests"
+
+[[lean_lib]]
+name = "IncrementalBench"
+
+[[lean_lib]]
+name = "IndexedCursor"
+
+[[lean_lib]]
+name = "Indexed"
+
+[[lean_lib]]
+name = "IndexedTests"
+
+[[lean_lib]]
+name = "IndexedBench"
+
+[[lean_lib]]
+name = "MeasuredTree"
+
+[[lean_lib]]
+name = "IndexedEngine"
+
+[[lean_lib]]
+name = "Measured"
+
+[[lean_lib]]
+name = "Adaptive"
+
+[[lean_lib]]
+name = "MeasuredTests"
+
+[[lean_lib]]
+name = "Complexity"
+
+[[lean_lib]]
+name = "TapePolicy"
+
+[[lean_lib]]
+name = "Ordered"
+
+[[lean_lib]]
+name = "OrderedCode"
+
+[[lean_lib]]
+name = "ChangeCases"
+
+[[lean_exe]]
+name = "indexBench"
+root = "IndexedBench"
+
+[[lean_lib]]
+name = "IndexIR"
+
+[[lean_lib]]
+name = "StableOrder"
