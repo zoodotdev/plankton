@@ -1,3 +1,4 @@
+import Forth
 import ChangeCases
 import TapePolicy
 
@@ -51,7 +52,11 @@ private def generate (dir : System.FilePath) (target : Target) : IO Unit := do
 def main (args : List String) : IO Unit := do
   let dir := ".lake/tape/"
   IO.FS.createDirAll dir
+  let cases := [(0,[]), (1,[0,0]), (8,[7,0,7,0]), (96,[21,43,44,95,0,95,48,47,0]),
+    (96,[95,0,64]), (97,[96,0,96,0,48,49,96]), (128,[127,0,1,127,0,127,64,0]),
+    (257,(List.range 40).map fun i => (i * 113 + 41) % 257)]
   match args with
+  | ["forth"] => return ← Forth.generate dir cases
   | ["ts"] => return ← generate dir .ts
   | ["rust"] => return ← generate dir .rust
   | ["elm"] => return ← generate dir .elm
@@ -59,14 +64,14 @@ def main (args : List String) : IO Unit := do
     match name with
     | "typescript" => return ← generate (dir ++ name) .ts
     | "rust" => return ← generate (dir ++ name) .rust
+    | "forth" => return ← Forth.generate (dir ++ name) cases
     | "elm" => return ← generate (dir ++ name) .elm
     | _ => throw (IO.userError s!"No native emitter for {name}")
   | ["--fixtures"] => pure ()
-  | ["--check"] => for t in [Target.ts,.rust,.elm] do generate dir t
-  | _ => throw (IO.userError "Expected ts, rust, elm, --fixtures or --check")
-  let cases := [(0,[]), (1,[0,0]), (8,[7,0,7,0]), (96,[21,43,44,95,0,95,48,47,0]),
-    (96,[95,0,64]), (97,[96,0,96,0,48,49,96]), (128,[127,0,1,127,0,127,64,0]),
-    (257,(List.range 40).map fun i => (i * 113 + 41) % 257)]
+  | ["--check"] =>
+    Forth.generate dir cases
+    for t in [Target.ts,.rust,.elm] do generate dir t
+  | _ => throw (IO.userError "Expected ts, rust, elm, forth, --emit <name>, --fixtures or --check")
   let rows := cases.map fun (n,is) => toString (n :: is)
   IO.FS.writeFile (dir ++ "cases.ts") ("export const cases = [" ++ String.intercalate "," rows ++ "]\n")
   IO.FS.writeFile (dir ++ "cases.rs") ("&[&" ++ String.intercalate ",&" rows ++ "]\n")

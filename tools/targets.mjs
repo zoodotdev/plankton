@@ -53,7 +53,7 @@ if (
 function lake(...args) {
   execFileSync('lake', args, { cwd: language, stdio: 'inherit' })
 }
-lake('build', 'TapePolicy', 'ChangeCases')
+lake('build', 'GenerateTape')
 lake('env', 'lean', '--run', 'GenerateTape.lean', '--fixtures')
 const inputs = JSON.parse(read(resolve(tape, 'inputs.json')))
 const expected = read(resolve(tape, 'expected'))

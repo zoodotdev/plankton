@@ -58,7 +58,7 @@ private def growth : List (Batch Nat) :=
 def log := examples ++ boundaries ++ points ++ growth
 
 -- The first generated batch is a probe for forking each retained cache.
-private def probe : Batch Nat := .ok [⟨1,1,[row 0 900 "b"]⟩]
+def probe : Batch Nat := .ok [⟨1,1,[row 0 900 "b"]⟩]
 
 private def csv (ns : List Nat) := String.intercalate "," (ns.map toString)
 
