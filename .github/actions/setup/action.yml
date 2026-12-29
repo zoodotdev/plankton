@@ -1,0 +1,17 @@
+name: Plankton build tools
+description: Install the npm workspace and let elan read language/lean-toolchain.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+    - shell: bash
+      run: |
+        npm ci
+        curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+    - shell: bash
+      working-directory: language
+      run: lake --version

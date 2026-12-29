@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { batches } from './batches'
 import { cases } from './cases'
 import { empty, execute } from './changes'
 import { Tape } from './tape'
+
+// Check the portable input for new targets against the typed native corpus.
+// The native form omits absent keys. Empty strings are real binding keys.
+const inputs = process.env.INPUTS
+assert(inputs)
+const portable = JSON.parse(readFileSync(inputs, 'utf8'), (name, value) =>
+  name === 'key' && value === null ? undefined : value
+)
+assert.deepEqual(portable.cases, cases)
+assert.deepEqual(portable.batches, batches)
 
 for (const [n, ...indices] of cases) {
   let tape = Tape.from(Array.from({ length: n }, (_, i) => i))

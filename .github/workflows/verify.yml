@@ -1,0 +1,78 @@
+name: Verify Plankton
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.matrix.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: matrix
+        run: |
+          targets=$(node tools/targets.mjs matrix)
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: rustup component add rustfmt
+      - run: npm run integration
+      - run: git diff --exit-code
+
+  ordered:
+    needs: discover
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.discover.outputs.targets) }}
+    env:
+      TARGET_ID: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install additional target tools
+        run: |
+          setup="targets/$TARGET_ID/setup.sh"
+          if [ -f "$setup" ]; then sh "$setup"; fi
+      - name: Compare with Lean and measure scaling
+        run: npm run bench -- "$TARGET_ID"
+      - name: Show coverage and median microseconds
+        if: always()
+        run: |
+          if [ -f "reports/$TARGET_ID.json" ]; then
+            { echo '~~~json'; cat "reports/$TARGET_ID.json"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ordered-${{ matrix.target }}
+          if-no-files-found: warn
+          path: |
+            reports/*.json
+            language/.lake/tape/inputs.json
+            language/.lake/tape/expected
+            language/.lake/tape/${{ matrix.target }}/actual
