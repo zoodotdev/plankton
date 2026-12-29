@@ -440,10 +440,11 @@ have the same values and different costs for their next edit.
 decision function in `.lake/tape/`. Run from this directory.
 
 ```sh
-lake build TapePolicy ChangeCases
+lake build GenerateTape
 lake env lean --run GenerateTape.lean ts
 lake env lean --run GenerateTape.lean rust
 lake env lean --run GenerateTape.lean elm
+lake env lean --run GenerateTape.lean forth
 sh check-tape.sh
 ```
 
@@ -452,9 +453,10 @@ sh check-tape.sh
 | [TypeScript](../targets/typescript/ordered/tape.ts) | `Tape.from(xs)` | `t.replace(i, x)` | Linked objects |
 | [Rust](../targets/rust/ordered/tape.rs) | `Tape::new(xs)` | `t.replace(i, x)` | Single-threaded `Rc` |
 | [Elm](../targets/elm/ordered/Tape.elm) | `Tape.fromList xs` | `Tape.replace i x t` | Lists and union values |
+| [Forth](../targets/forth/ordered/adaptive.fs) | `n numbered` | `t i x replace-one` | Arena nodes |
 
 A successful edit returns a new version. Out-of-range edits return
-`null`, `None` or `Nothing`. Check the index before specializing a
+`null`, `None`, `Nothing` or zero in Forth. Check the index before specializing a
 general splice, since the general interpreter can append past the end.
 A cursor moves one stack cell per crossed entry. Promotion builds a
 balanced tree once. Subsequent replacements copy one path and share

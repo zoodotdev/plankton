@@ -2,7 +2,8 @@
 
 Plankton is an experimental language for composing extensions that share
 resources. Write a program in Lean, check its requirements against a platform,
-and generate code for TypeScript, Rust or Elm.
+and generate workspace code for TypeScript, Rust or Elm. The ordered
+interpreter also runs on [Forth](targets/forth).
 
 ```lean
 import PlanktonPrelude
@@ -35,7 +36,8 @@ It includes an ASCII spelling that Lean proves is the same program.
 
 Use Node 24 with npm, [elan](https://github.com/leanprover/elan), and stable
 Rust with Cargo and rustfmt (Rust 1.88 or newer). The workspace pins Elm 0.19.1
-and TypeScript. Lake selects [the Lean version](language/lean-toolchain).
+and TypeScript. Install Gforth for the full suite (`brew install gforth` or
+`sudo apt-get install gforth`). Lake selects [the Lean version](language/lean-toolchain).
 Initial setup needs network access for uncached toolchains and packages.
 
 ```sh
@@ -55,7 +57,7 @@ ordered interpreter with Node and Lean. To print a generated workspace, run
 | How does the language work? | [Language guide](language/README.md) · [Syntax](language/Plankton.lean) · [Prelude](language/PlanktonPrelude.lean) |
 | What does the application require? | [Interfaces](language/Interface.lean) · [Portability](language/Portability.lean) |
 | What survives a change? | [Transactions](language/Change.lean) · [Stable ordering](language/StableOrder.lean) · [Complexity](language/Complexity.lean) |
-| How do the runtimes differ? | [TypeScript](targets/typescript) · [Rust](targets/rust) · [Elm](targets/elm) |
+| How do the runtimes differ? | [TypeScript](targets/typescript) · [Rust](targets/rust) · [Elm](targets/elm) · [Forth](targets/forth) |
 | How can another language join? | [Contributing](CONTRIBUTING.md) · [Driver protocol](docs/targets.md) |
 | What remains open? | [Q001 · Incremental aggregation](docs/questions/001-incremental-aggregation.md) |
 
