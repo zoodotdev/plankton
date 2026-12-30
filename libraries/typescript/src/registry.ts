@@ -90,14 +90,19 @@ function focus(
   owner: Factory
 ): Frame | undefined {
   const index = roots.indexOf(owner)
-  if (index < 0 || roots.length < 2) {
+  // Reject unsupported layouts before allocating an index on every edit.
+  if (
+    index < 0 ||
+    roots.length < 2 ||
+    roots.some((item) => !('create' in item) || item.key !== undefined)
+  ) {
     return
   }
   const outside = new Map<Key, Mounted>()
   const left: DebugItem[] = [],
     right: DebugItem[] = []
   for (const [i, item] of roots.entries()) {
-    if (!('create' in item) || item.key !== undefined) {
+    if (!('create' in item)) {
       return
     }
     if (i === index) {

@@ -821,7 +821,13 @@ struct Frame {
 
 impl Frame {
     fn isolate(registry: &Registry, owner: &FactoryKey) -> Option<Self> {
-        if registry.roots.len() < 2 {
+        // Reject unsupported layouts before allocating an index on every edit.
+        if registry.roots.len() < 2
+            || registry
+                .roots
+                .iter()
+                .any(|root| !matches!(&root.0, ExtensionKind::Factory(f) if f.0.key.is_none()))
+        {
             return None;
         }
         let mut outside = HashSet::new();
@@ -832,9 +838,6 @@ impl Frame {
             let ExtensionKind::Factory(f) = &root.0 else {
                 return None;
             };
-            if f.0.key.is_some() {
-                return None;
-            }
             let k = f.key();
             if k == *owner {
                 if !f.0.edges.is_empty() || center.replace(i).is_some() {
