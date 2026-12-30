@@ -1,5 +1,6 @@
 import TypeScriptRuntime
 import ResourceOrder
+import Repair
 open Plankton.TypeScript Plankton.RuntimeIR
 
 open Plankton.Machine
@@ -41,27 +42,35 @@ private def signalOps : Driver .managed where
   }
 
 private def order :=
-  let (first, second) := precedence .child "key" "child"
+  let collect := block [.bind "value" "mounted.get(key)", guardIf "value" (.append "result" "value")]
+  let child := Plankton.Repair.condition .child "repair.has(key)" "repair.has(child)"
+  let capture := Plankton.Repair.condition .dependency "repair.has(dependency.key)" "repair.has(key)"
   block [
     .procedure "children" "items:readonly Extension[],emit:(child:Key)=>void,groups=new Set<Extension>()"
       (.loop (.each "item" "items") (.branch "'create' in item" (invoke "emit(itemKey(item))")
         (guardIf "!('install' in item) && !groups.has(item)" (block [
           .insert "groups" "item", invoke "children(item,emit,groups)"])))),
     .alloc "seen" (.members "Key"),
-    .procedure "check" "child:Key" (guardIf "seen.has(child)" (.assign "conflict" "true")),
+    .alloc "repair" (.members "Key"),
+    .procedure "check" "child:Key" (guardIf "seen.has(child)" (.insert "repair" "child")),
     .loop (.each "[key,value]" "mounted") (block [
       .insert "seen" "key",
-      guardIf "!conflict && value.children.length" (invoke "children(value.children,check)")]),
-    guardIf "!conflict" (.exit (Plankton.ResourceOrder.traversal .retire
+      guardIf "value.children.length" (invoke "children(value.children,check)")]),
+    guardIf "!repair.size" (.exit (Plankton.ResourceOrder.traversal .retire
       "[...mounted.values()]" "[...mounted.values()].reverse()")),
     lifetimeEdges "Key",
+    .procedure "link" "key:Key,child:Key" (guardIf child (block [
+      .insert "repair" "child", edge .child "key" "child"])),
     .loop (.each "[key,value]" "mounted") (block [
-      .loop (.each "dependency" "value.dependencies.values()") (edge .dependency "key" "dependency.key"),
-      invoke s!"children(value.children, child => precedes({first},{second}))"]),
+      .loop (.each "dependency" "value.dependencies.values()") (guardIf capture (block [
+        .insert "repair" "key", edge .dependency "key" "dependency.key"])),
+      guardIf "value.children.length" (invoke "children(value.children, child => link(key,child))")]),
     .alloc "result" (.buffer "T"),
     disposal "Key" "mounted" "active" "complete"
       (block [guardIf "strict" (.raise "new Error('Cyclic Factory lifetimes')"), .assign "cyclic" "true", .exit ""])
-      (block [.bind "value" "mounted.get(key)", guardIf "value" (.append "result" "value")]),
+      collect
+      (.branch "repair.has(key) || before.has(key)" (invoke "schedule(key)")
+        collect),
     .exit ("cyclic ? " ++ Plankton.ResourceOrder.traversal .rollback
       "[...mounted.values()]" "[...mounted.values()].reverse()" ++ " : result")]
 
@@ -129,7 +138,6 @@ export function disposalOrder<T extends Owner>(mounted: ReadonlyMap<Key, T>, str
   // Map insertion follows acquisition, so its reverse still respects captures.
   let cyclic = false
   // Captures are already ordered. An earlier child can require reordering.
-  let conflict = false
   " ++ order.ts ++ "
 }
 

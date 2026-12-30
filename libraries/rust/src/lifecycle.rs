@@ -42,28 +42,36 @@ impl Draft {
         // registration prefix can invalidate the reverse traversal.
         let mut seen = HashSet::new();
         let mut children = Vec::new();
-        let aligned = self.order.iter().all(|key| {
+        let mut repair = HashSet::new();
+        for key in &self.order {
             seen.insert(key);
-            children.clear();
             self.add_children(&self.mounted[key].children, &mut children);
-            !children.iter().any(|child| seen.contains(child))
-        });
-        if aligned {
+            for child in children.drain(..) {
+                if seen.contains(&child) {
+                    repair.insert(child);
+                }
+            }
+        }
+        if repair.is_empty() {
             return Ok(self.order.iter().rev().cloned().collect());
         }
+        // Marks propagate to consumers and owned children in registration order.
         let mut before = HashMap::<FactoryKey, Vec<FactoryKey>>::new();
         for key in &self.order {
             let mounted = &self.mounted[key];
             for dependency in &mounted.instance.dependencies {
-                before
-                    .entry(dependency.definition.key())
-                    .or_default()
-                    .push(key.clone());
+                let dep = dependency.definition.key();
+                if repair.contains(&dep) {
+                    repair.insert(key.clone());
+                    before.entry(dep).or_default().push(key.clone());
+                }
             }
-            let mut children = Vec::new();
             self.add_children(&mounted.children, &mut children);
-            for child in children {
-                before.entry(key.clone()).or_default().push(child);
+            for child in children.drain(..) {
+                if repair.contains(key) || repair.contains(&child) {
+                    repair.insert(child.clone());
+                    before.entry(key.clone()).or_default().push(child);
+                }
             }
         }
         let mut order = ReleaseOrder {
@@ -74,7 +82,11 @@ impl Draft {
             result: Vec::new(),
         };
         for key in self.order.iter().rev() {
-            order.visit(key)?;
+            if repair.contains(key) || order.before.contains_key(key) {
+                order.visit(key)?;
+            } else {
+                order.result.push(key.clone());
+            }
         }
         Ok(order.result)
     }

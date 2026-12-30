@@ -103,7 +103,6 @@ export function disposalOrder<T extends Owner>(
   // Map insertion follows acquisition, so its reverse still respects captures.
   let cyclic = false
   // Captures are already ordered. An earlier child can require reordering.
-  let conflict = false
   function children(
     items: readonly Extension[],
     emit: (child: Key) => void,
@@ -119,18 +118,19 @@ export function disposalOrder<T extends Owner>(
     }
   }
   const seen = new Set<Key>()
+  const repair = new Set<Key>()
   function check(child: Key): void {
     if (seen.has(child)) {
-      conflict = true
+      repair.add(child)
     }
   }
   for (const [key, value] of mounted) {
     seen.add(key)
-    if (!conflict && value.children.length) {
+    if (value.children.length) {
       children(value.children, check)
     }
   }
-  if (!conflict) {
+  if (!repair.size) {
     return [...mounted.values()].reverse()
   }
   const before = new Map<Key, Set<Key>>()
@@ -139,11 +139,22 @@ export function disposalOrder<T extends Owner>(
     entries.add(first)
     before.set(second, entries)
   }
+  function link(key: Key, child: Key): void {
+    if (repair.has(key) || repair.has(child)) {
+      repair.add(child)
+      precedes(child, key)
+    }
+  }
   for (const [key, value] of mounted) {
     for (const dependency of value.dependencies.values()) {
-      precedes(key, dependency.key)
+      if (repair.has(dependency.key)) {
+        repair.add(key)
+        precedes(key, dependency.key)
+      }
     }
-    children(value.children, (child) => precedes(child, key))
+    if (value.children.length) {
+      children(value.children, (child) => link(key, child))
+    }
   }
   const result: T[] = []
   const active = new Set<Key>()
@@ -175,7 +186,14 @@ export function disposalOrder<T extends Owner>(
     complete.add(key)
   }
   for (const key of [...mounted.keys()].reverse()) {
-    schedule(key)
+    if (repair.has(key) || before.has(key)) {
+      schedule(key)
+    } else {
+      const value = mounted.get(key)
+      if (value) {
+        result.push(value)
+      }
+    }
   }
   return cyclic ? [...mounted.values()].reverse() : result
 }

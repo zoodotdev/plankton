@@ -1,5 +1,6 @@
 import Lifecycle
 import ResourceOrder
+import Repair
 import Rust
 
 open Plankton.Machine
@@ -122,27 +123,41 @@ private def rustLifecycle (code : Script String) :=
       // registration prefix can invalidate the reverse traversal.
       let mut seen = HashSet::new();
       let mut children = Vec::new();
-      let aligned = self.order.iter().all(|key| {
+      let mut repair = HashSet::new();
+      for key in &self.order {
         seen.insert(key);
-        children.clear();
         self.add_children(&self.mounted[key].children, &mut children);
-        !children.iter().any(|child| seen.contains(child))
-      });
-      if aligned {
+        for child in children.drain(..) {
+          if seen.contains(&child) { repair.insert(child); }
+        }
+      }
+      if repair.is_empty() {
         return Ok(self.order.iter()" ++ ResourceOrder.traversal .retire "" ".rev()" ++ ".cloned().collect());
       }
+      // Marks propagate to consumers and owned children in registration order.
       let mut before = HashMap::<FactoryKey, Vec<FactoryKey>>::new();
       for key in &self.order {
         let mounted = &self.mounted[key];
         for dependency in &mounted.instance.dependencies {
-          " ++ rustEdge .dependency "dependency.definition.key()" ++ "
+          let dep = dependency.definition.key();
+          if " ++ Repair.condition .dependency "repair.contains(&dep)" "repair.contains(key)" ++ " {
+            repair.insert(key.clone());
+            " ++ rustEdge .dependency "dep" ++ "
+          }
         }
-        let mut children = Vec::new();
         self.add_children(&mounted.children, &mut children);
-        for child in children { " ++ rustEdge .child "child" ++ " }
+        for child in children.drain(..) {
+          if " ++ Repair.condition .child "repair.contains(key)" "repair.contains(&child)" ++ " {
+            repair.insert(child.clone());
+            " ++ rustEdge .child "child" ++ "
+          }
+        }
       }
       let mut order = ReleaseOrder {draft:self, before, active:Vec::new(),complete:HashSet::new(),result:Vec::new()};
-      for key in self.order.iter().rev() { order.visit(key)?; }
+      for key in self.order.iter().rev() {
+        if repair.contains(key) || order.before.contains_key(key) { order.visit(key)?; }
+        else { order.result.push(key.clone()); }
+      }
       Ok(order.result)
     }
   }

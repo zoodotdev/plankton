@@ -1087,8 +1087,33 @@ and key selection still need conformance tests.
 
 A draft ordered `[display, grid, board]` can also be valid if the board
 adopts an existing display. Reversing would stop the board too early.
-An earlier child triggers the full release planner, including lifetime
-cycle checks. That case pays for both the scan and the planner.
+The managed runtimes repair cleanup locally. They mark earlier children
+during the scan, then propagate marks to their consumers and owned children
+in registration order. A board adopting a display also has to wait for a
+consumer of that display. A draft ordered
+`[display, consumer, unrelated, board]` therefore cleans up in the order
+`[consumer, display, board, unrelated]`. Unaffected roots go directly into
+the output. The repair still scans the draft and writes the whole result.
+Only graph allocation and recursive planning are limited to affected edges.
+
+[Repair.lean](Repair.lean) proves more than validity of the resulting order.
+Given a dependency-first registration of mounted keys, the initial marks
+cover every prerequisite that would run too late. `sweepClosed` proves
+that one forward pass closes this set. `repaired` applies the same edge
+selection rules as the generators. With stable marks and sufficient fuel
+for the full reference walk, both walks produce the same completion list
+or report the same cycle key. Native membership checks, group expansion,
+direct emission of unaffected roots and error formatting remain tested
+implementation details. The [TypeScript comparison](../libraries/typescript/src/repair.test.ts)
+enumerates all 4,096 combinations of earlier captures and child edges on
+three mounted keys, including cycles.
+
+Run `node targets/typescript/bench-repair.mjs d80361b` from the repository
+root with that trusted baseline commit available locally. It compares the
+generated TypeScript schedulers on 2,048 instances, checks identical order
+and reports median microseconds per plan across 21 timed batches. The
+benchmark excludes acquisition and user callbacks.
+
 A failed draft with contradictory edges still unwinds in reverse
 acquisition order to protect captures. Elm preserves its existing
 dependency ordering without imposing managed child ownership.

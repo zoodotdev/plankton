@@ -165,14 +165,15 @@ def Store.emit (s : Store) (mode : Mode) (create : String) :=
 
 /-- An interrupted acquisition can leave edges to unmounted owners.
 Only traverse the mounted subgraph during rollback. -/
-def disposal (keyType mounted active completed : String) (cycle collect : Code) :=
+def disposal (keyType mounted active completed : String) (cycle collect : Code)
+    (root : Code := invoke "schedule(key)") :=
   let w : Walk := {key := "key", active, completed, cycle}
   block [.alloc active (.members keyType), .alloc completed (.members keyType),
     .procedure "schedule" ("key:" ++ keyType) (block [
       guardIf ("!" ++ mounted ++ ".has(key)") (.exit ""),
       w.emit (.seq (.loop (.each "prerequisite" "before.get(key) ?? []")
         (invoke "schedule(prerequisite)")) collect)]),
-    .loop (.reverseKeys "key" mounted) (invoke "schedule(key)")]
+    .loop (.reverseKeys "key" mounted) root]
 
 /-- Only managed drivers supply release and start handlers. A handler chooses
 the native collection and exception protocol. The compiler selects its members. -/

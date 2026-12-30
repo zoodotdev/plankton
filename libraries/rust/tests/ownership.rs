@@ -98,3 +98,46 @@ fn dynamic_child_precedes_owner_even_when_registered_first() {
         }
     });
 }
+
+#[test]
+fn repairing_an_earlier_child_pulls_consumers_past_unrelated_roots() {
+    futures_lite::future::block_on(async {
+        let trace = Rc::new(RefCell::new(Vec::new()));
+        let record = |name| {
+            let events = trace.clone();
+            move || {
+                events.borrow_mut().push(name);
+                Ok(())
+            }
+        };
+        let leaf = |name| {
+            let stop = record(name);
+            Factory::new(Dependencies::none(), move |(), _| {
+                Ok(Instance::new(()).on_dispose(stop.clone()))
+            })
+        };
+        let child = leaf("child");
+        let stop = record("consumer");
+        let consumer = Factory::new(child.dependency("child"), move |_, _| {
+            Ok(Instance::new(()).on_dispose(stop.clone()))
+        });
+        let nested = child.clone();
+        let stop = record("owner");
+        let owner = Factory::new(Dependencies::none(), move |(), _| {
+            Ok(Instance::new(())
+                .with_children(vec![nested.clone().into()])
+                .on_dispose(stop.clone()))
+        });
+        let mut app = Registry::new();
+        app.configure(vec![
+            child.into(),
+            consumer.into(),
+            leaf("other").into(),
+            owner.into(),
+        ])
+        .await
+        .unwrap();
+        app.dispose().await.unwrap();
+        assert_eq!(*trace.borrow(), ["consumer", "child", "owner", "other"]);
+    });
+}
