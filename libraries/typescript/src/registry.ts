@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals-core'
 import type {
+  Binding,
   ContributionInfo,
   Extension,
   Facet,
@@ -80,8 +81,8 @@ interface Frame {
   owner: Factory
   index: number
   outside: ReadonlyMap<Key, Mounted>
-  left: readonly DebugItem[]
-  right: readonly DebugItem[]
+  left: readonly AcquiredRow[]
+  right: readonly AcquiredRow[]
 }
 
 function focus(
@@ -99,8 +100,8 @@ function focus(
     return
   }
   const outside = new Map<Key, Mounted>()
-  const left: DebugItem[] = [],
-    right: DebugItem[] = []
+  const left: AcquiredRow[] = [],
+    right: AcquiredRow[] = []
   for (const [i, item] of roots.entries()) {
     if (!('create' in item)) {
       return
@@ -157,16 +158,52 @@ function focus(
   return { owner, index, left, right, outside }
 }
 
+// A slot may sit deep inside a group or a factory's dynamic children. Save
+// the enclosing plans from the inside out so we can resume at the next
+// sibling without repeating constructors, binding installs or selection.
+interface Continuation {
+  pop: Key
+  entries: ReturnType<typeof plan>
+  parent?: ItemPath
+  owner?: Origin
+}
+
+// Only the most recently replaced owner has a checkpoint. A draft never
+// writes to its predecessor. Cached rows contain identities, not instances.
+type AcquiredRow = DebugItem &
+  (
+    | { readonly kind: 'factory' }
+    | { readonly kind: 'binding'; readonly key: Binding }
+  )
+
+interface Checkpoint {
+  key: Key
+  path: ItemPath
+  origin: Origin
+  prefix: readonly AcquiredRow[]
+  selected: ReadonlyMap<Key, Extension>
+  active: ReadonlyMap<Key, ItemPath>
+  rest: Continuation[]
+  suffix?: { rows: readonly AcquiredRow[]; reads: ReadonlySet<Key> }
+}
+
 // Roots win selection before constructors reveal children. Preserve those
 // winners without copying the surrounding table into each draft.
 class Selection extends Map<Key, Extension> {
   outside?: ReadonlyMap<Key, Mounted>
+  prefix?: ReadonlyMap<Key, Extension>
+  reads?: Set<Key>
   override get(key: Key) {
-    return super.get(key) ?? this.outside?.get(key)?.definition
+    this.reads?.add(key)
+    return (
+      super.get(key) ??
+      this.prefix?.get(key) ??
+      this.outside?.get(key)?.definition
+    )
   }
 }
 
-function inventory(rows: DebugItem[], frame?: Frame) {
+function inventory(rows: AcquiredRow[], frame?: Frame) {
   let view: readonly DebugItem[] | undefined
   const left = frame?.left,
     right = frame?.right
@@ -186,6 +223,7 @@ export class Registry implements ScopeHost {
   private combining = 0
   private shutdown?: Promise<void>
   private frame?: Frame
+  private checkpoint?: Checkpoint
   private readonly graph = signal(inventory([]))
 
   observe<I, O>(facet: Facet<I, O>): Signal<O> {
@@ -277,7 +315,7 @@ export class Registry implements ScopeHost {
     // A cell's stable `clear` callback identifies Facets removed by this change.
     const writes = new Map<() => void, () => void>()
     const registrations: { precedence: number; install: () => void }[] = []
-    const debugItems: DebugItem[] = []
+    const debugItems: AcquiredRow[] = []
     let previous = this.disposal
     let old = this.mounted
     let frame = this.frame
@@ -321,6 +359,65 @@ export class Registry implements ScopeHost {
     const seen = new Set<Key>()
     const selected = new Selection()
     const active = new Map<Key, ItemPath>()
+    const target = replacement && itemKey(replacement.factory)
+    let checkpoint: Checkpoint | undefined
+    let suffixStart = 0
+
+    const install = (item: Binding, origin: Origin) => {
+      const info: ContributionInfo = {
+        origin,
+        precedence: item.precedence ?? 'default',
+        key: item.key,
+      }
+      item.install({
+        origin,
+        runtime: this,
+        contribute: (facet, read) => {
+          registrations.push({
+            precedence: precedenceRank[info.precedence],
+            install: () => {
+              const cell = facet.cell(this)
+              const commit = cell.stage(writes, read, info)
+              if (commit) {
+                writes.set(cell.clear, commit)
+              }
+            },
+          })
+        },
+      })
+    }
+
+    // Reuse the acquisition decisions. Bindings still run on every draft:
+    // user installs may fail, and live sources must be staged in order.
+    const replay = (rows: readonly AcquiredRow[], prefix: boolean) => {
+      for (const row of rows) {
+        debugItems.push(row)
+        if (prefix) {
+          seen.add(row.key)
+        }
+        if (row.kind === 'binding') {
+          // itemKey returns the binding itself, regardless of its facet key.
+          install(row.key, row.origin)
+        } else {
+          const mounted = old.get(row.key)
+          if (!mounted) {
+            throw new Error('Missing retained factory')
+          }
+          next.set(
+            row.key,
+            replaceChildren(
+              mounted,
+              row.key === target ? replacement?.items : undefined
+            )
+          )
+        }
+      }
+    }
+
+    const beginSuffix = () => {
+      suffixStart = debugItems.length
+      selected.reads = new Set()
+    }
 
     const visit = (
       items: readonly Extension[],
@@ -333,7 +430,16 @@ export class Registry implements ScopeHost {
       for (const entry of entries) {
         selected.set(itemKey(entry.item), entry.item)
       }
-      for (const entry of entries) {
+      runEntries(entries, parent, owner)
+    }
+
+    const runEntries = (
+      entries: ReturnType<typeof plan>,
+      parent?: ItemPath,
+      owner?: Origin
+    ): void => {
+      for (let index = 0; index < entries.length; index++) {
+        const entry = entries[index]
         const [root, ...steps] = entry.path
         const path: ItemPath = parent
           ? [...parent, ['items', root], ...steps]
@@ -342,6 +448,8 @@ export class Registry implements ScopeHost {
             : entry.path
         const item = entry.item
         const key = itemKey(item)
+        // Enclosing plans selected their entries before visiting the slot.
+        selected.reads?.add(key)
         const firstPath = active.get(key)
         if ('create' in item && firstPath !== undefined) {
           const paths = [...active.values()]
@@ -356,28 +464,8 @@ export class Registry implements ScopeHost {
         seen.add(key)
         if ('install' in item) {
           const origin = owner ?? originFor(key, path)
-          const info: ContributionInfo = {
-            origin,
-            precedence: item.precedence ?? 'default',
-            key: item.key,
-          }
-          debugItems.push({ kind: 'binding', key, origin })
-          item.install({
-            origin,
-            runtime: this,
-            contribute: (facet, read) => {
-              registrations.push({
-                precedence: precedenceRank[info.precedence],
-                install: () => {
-                  const cell = facet.cell(this)
-                  const commit = cell.stage(writes, read, info)
-                  if (commit) {
-                    writes.set(cell.clear, commit)
-                  }
-                },
-              })
-            },
-          })
+          debugItems.push({ kind: 'binding', key: item, origin })
+          install(item, origin)
           continue
         }
 
@@ -444,9 +532,83 @@ export class Registry implements ScopeHost {
           aligned = false
         }
         debugItems.push({ kind: 'factory', key, origin: mounted.origin })
+        const enclosing = !frame && target !== undefined && !checkpoint
+        if (enclosing && key === target) {
+          checkpoint = {
+            key,
+            path,
+            origin: mounted.origin,
+            prefix: debugItems.slice(),
+            selected: new Map(selected),
+            active: new Map(active),
+            rest: [],
+          }
+        }
         visit(mounted.children, path, mounted.origin)
         active.delete(key)
+        if (enclosing && checkpoint) {
+          if (key === target) {
+            beginSuffix()
+          }
+          checkpoint.rest.push({
+            pop: key,
+            entries: entries.slice(index + 1),
+            parent,
+            owner,
+          })
+        }
       }
+    }
+
+    const acquireGraph = () => {
+      const cached = this.checkpoint
+      if (!cached || !replacement || cached.key !== target) {
+        visit(frame ? [frame.owner] : roots)
+      } else {
+        // General graphs can contain displaced children and shared captures.
+        // Keep their existing lifetime planner, even when both sides replay.
+        aligned = false
+        checkpoint = cached
+        selected.prefix = cached.selected
+        for (const [key, path] of cached.active) {
+          active.set(key, path)
+        }
+        replay(cached.prefix, true)
+        visit(replacement.items, cached.path, cached.origin)
+        const tail = cached.suffix
+        if (
+          tail &&
+          !intersects(cached.prefix.length, debugItems.length, tail.reads)
+        ) {
+          replay(tail.rows, false)
+          return
+        }
+        beginSuffix()
+        for (const step of cached.rest) {
+          active.delete(step.pop)
+          runEntries(step.entries, step.parent, step.owner)
+        }
+      }
+      // A new occurrence may shadow a later definition, or make a later
+      // owner depend on the branch. Only cache a suffix independent of it.
+      const reads = selected.reads
+      if (checkpoint && reads) {
+        checkpoint = {
+          ...checkpoint,
+          suffix: intersects(checkpoint.prefix.length, suffixStart, reads)
+            ? undefined
+            : { rows: debugItems.slice(suffixStart), reads },
+        }
+      }
+    }
+
+    function intersects(start: number, end: number, keys: ReadonlySet<Key>) {
+      for (let i = start; i < end; i++) {
+        if (keys.has(debugItems[i].key)) {
+          return true
+        }
+      }
+      return false
     }
 
     return reconcile(wasMounted, next, {
@@ -481,7 +643,7 @@ export class Registry implements ScopeHost {
         if (frame && frame.owner !== replacement?.factory) {
           restore(frame)
         }
-        if (!frame && replacement) {
+        if (!frame && replacement && this.checkpoint?.key !== target) {
           frame = focus(roots, old, replacement.factory)
           if (frame) {
             const outer = frame.outside
@@ -493,7 +655,7 @@ export class Registry implements ScopeHost {
           }
         }
         selected.outside = frame?.outside
-        visit(frame ? [frame.owner] : roots)
+        acquireGraph()
         if (frame && registration.some((key) => frame?.outside.has(key))) {
           // A new edge crosses the cut. Merge once without replaying create.
           const all = expand(next, frame)
@@ -531,6 +693,7 @@ export class Registry implements ScopeHost {
       publish: () => {
         this.roots = roots
         this.frame = frame
+        this.checkpoint = checkpoint
         this.mounted = next
         this.disposal = edit.pages
         const previous = this.clears

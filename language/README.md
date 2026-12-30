@@ -1125,17 +1125,34 @@ factories keep their resources and inspection rows. Reading the complete
 factory list can still take linear time. Treat factory declarations as
 immutable throughout registration.
 
-The owner must be a direct unkeyed root without declared dependencies.
+This fast path requires a direct unkeyed owner without declared dependencies.
 Surrounding roots must be distinct unkeyed leaves. They can depend on
 earlier surrounding factories. A different owner or unsupported layout
 can require a full scan. If the branch reaches a surrounding factory,
 the runtime rejoins the draft in root order before publishing it.
 
+For keyed factories, nested slots and groups, TypeScript saves a traversal
+checkpoint on the first replacement. It remembers selected definitions,
+the active ancestor paths and where to resume in each enclosing group.
+Repeated edits to that owner reuse the earlier rows and plan its children
+again. The later rows can be reused if neither the previous nor the new
+branch introduces an identity consulted by that part of the traversal.
+These checks include discarded definitions and entries preselected by an
+enclosing plan. When identities overlap, traversal resumes with the next
+sibling and can establish a new checkpoint after publication.
+
+Bindings still install in traversal order, including custom callbacks.
+The registry still builds a new mounted map, stages all facet sources and
+checks cleanup order. Work and retained metadata can both be linear in
+registry size. A successful configure or owner switch retires the previous
+checkpoint. Treat group contents and factory definitions as immutable.
+Use replacement to change children.
+
 [Acquisition.lean](Acquisition.lean) proves that a successful traversal of
 a closed middle region between two prepared sequences gives exactly the
 full planner's completion list with sufficient fuel. The preload lemma
 also preserves errors inside the region. These results concern the resolved
-graph. Native eligibility checks, dynamic adoption and effectful callbacks
+graph. Native eligibility checks, nested checkpoints, adoption and callbacks
 are covered by differential tests and remain outside the proof.
 
 TypeScript and Rust now share unchanged cleanup order across publications.
