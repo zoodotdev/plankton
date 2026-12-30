@@ -59,7 +59,7 @@ export const owner =
   }
 
 type Resource = { owner: Mount; acquire: (graph: Snapshot) => Stop }
-export const share = <T>(
+export const lease = <T>(
   owner: Owner<T>,
   acquire: (value: NoInfer<T>) => Stop
 ): Resource => ({

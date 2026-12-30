@@ -17,8 +17,8 @@ open Lean
   .compose (some .unit) xs
 
 @[match_pattern] def Decl.own (t make : String) (deps : List String)
-    (watch : Option Watch) (xs : List Item) (lease : Option String) : Decl :=
-  .compose (some (.host t make deps watch lease)) xs
+    (watch : Option Watch) (xs : List Item) (leaseHook : Option String) : Decl :=
+  .compose (some (.host t make deps watch leaseHook)) xs
 
 @[match_pattern] def Item.offer (service : String) : Item := .bind service .self
 
@@ -31,13 +31,13 @@ open Lean
     (single : ∀ i, motive (.single i))
     (group : ∀ xs, motive (.group xs))
     (region : ∀ xs, motive (.region xs))
-    (own : ∀ t m ds w xs lease, motive (.own t m ds w xs lease)) : motive d :=
+    (own : ∀ t m ds w xs leaseHook, motive (.own t m ds w xs leaseHook)) : motive d :=
   match d with
   | .contract i (.reduce c) => fold i c
   | .contract i .resolve => single i
   | .compose none xs => group xs
   | .compose (some .unit) xs => region xs
-  | .compose (some (.host t m ds w lease)) xs => own t m ds w xs lease
+  | .compose (some (.host t m ds w leaseHook)) xs => own t m ds w xs leaseHook
 
 /-- One pool entry per marked factory, independent of how often it is referenced. -/
 structure SharedOwner where
@@ -58,8 +58,8 @@ theorem sharedOwners_iff (p : Program) (x : SharedOwner) :
   constructor
   · rintro ⟨⟨n,d⟩, mem, eq⟩
     cases d using Decl.byForm <;> try contradiction
-    rename_i t m ds w xs lease
-    cases lease <;> try contradiction
+    rename_i t m ds w xs leaseHook
+    cases leaseHook <;> try contradiction
     cases eq
     exact ⟨m, ds, w, xs, mem⟩
   · rintro ⟨m,ds,w,xs,mem⟩
@@ -77,7 +77,7 @@ scoped syntax unicode("Σ ", "facet ") ident " : " ident unicode(" → ", " -> "
 scoped syntax unicode("Σ ", "facet ") ident " : " ident " via " term:max : planktonDecl
 scoped syntax unicode("★ ", "service ") ident " : " ident : planktonDecl
 scoped syntax unicode("⚙ ", "factory ") ident " : " ident " := " ident "(" ident,* ")"
-  (unicode(" ∞ ", " share ") ident)? (planktonWatch ident "(" ident,* ")")? "[" planktonItem,* "]" : planktonDecl
+  (unicode(" ∞ ", " lease ") ident)? (planktonWatch ident "(" ident,* ")")? "[" planktonItem,* "]" : planktonDecl
 scoped syntax unicode("⊔ ", "slot ") ident " [" planktonItem,* "]" : planktonDecl
 scoped syntax unicode("≡ ", "group ") ident " [" planktonItem,* "]" : planktonDecl
 
@@ -114,9 +114,9 @@ macro_rules
   | `(decl% ★ $n:ident : $t:ident) => do
     `(($(← sym n), Decl.single $(← sym t)))
   | `(decl% ⚙ $n:ident : $t:ident := $m:ident ($ds:ident,*)
-        $[∞ $lease:ident]? $[$mode:planktonWatch $h:ident ($os:ident,*)]? [$xs:planktonItem,*]) => do
+        $[∞ $leaseHook:ident]? $[$mode:planktonWatch $h:ident ($os:ident,*)]? [$xs:planktonItem,*]) => do
     let deps ← ds.getElems.mapM sym
-    let resource ← match lease with
+    let resource ← match leaseHook with
       | none => `(none)
       | some fn => do `(some $(← sym fn))
     let watch ← match mode, h, os with

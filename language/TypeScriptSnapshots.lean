@@ -182,7 +182,7 @@ private def pool :=
       (block [.erase "this.live" "token", invoke "entry.stop()"])]
   "
 type Resource={owner:Mount, acquire:(graph:Snapshot)=>Stop}
-export const share=<T>(owner:Owner<T>,acquire:(value:NoInfer<T>)=>Stop):Resource=>({
+export const lease=<T>(owner:Owner<T>,acquire:(value:NoInfer<T>)=>Stop):Resource=>({
   owner,acquire:graph=>acquire(owner.read(graph))
 })
 

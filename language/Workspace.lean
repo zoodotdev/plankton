@@ -63,10 +63,10 @@ def sharedWorkspace := plankton% {
 
 example : sharedWorkspace = plankton% {
   facet panels : Panel via Prelude.collect
-  factory paper : Document := openDoc() share connect []
-  factory editor : View := attach(paper) share display ~! paint(panels)
+  factory paper : Document := openDoc() lease connect []
+  factory editor : View := attach(paper) lease display ~! paint(panels)
     [panels <- page]
-  factory outline : View := attach(paper) share display
+  factory outline : View := attach(paper) lease display
     [panels <- headings @high]
   slot sidebar [outline]
   group app [editor, sidebar]

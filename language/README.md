@@ -864,7 +864,7 @@ executions with Lean through mount, removal, restoration and unmount.
 
 Unicode and ASCII spellings can mix freely. [Workspace.lean](Workspace.lean)
 includes both complete versions and a Lean proof that they produce the same
-program. The words `facet`, `service`, `factory`, `share`, `slot` and `group` become
+program. The words `facet`, `service`, `factory`, `lease`, `slot` and `group` become
 keywords when the Plankton scope is open.
 
 | Form | ASCII | Meaning |
@@ -873,7 +873,7 @@ keywords when the Plankton scope is open.
 | `Σ f : I → O via c` | `facet f : I -> O via c` | A Facet. Apply `c` to the whole ordered sequence of inputs, including the empty sequence. |
 | `★ s : T` | `service s : T` | A Service. Exactly one provider makes it ready. Missing and conflicting providers remain observable. |
 | `⚙ x : T := make(a,b) []` | `factory x : T := make(a,b) []` | A Factory exporting T. Capture the exports of a and b in that order. Each registry shares the same mounted x across references. |
-| `∞ hook` | `share hook` | Acquire a resource for the first view of an owner token and release it when the last view leaves. |
+| `∞ hook` | `lease hook` | Acquire a resource for the first view of an owner token and release it when the last view leaves. |
 | `∿ hook(f,s)` | `~ hook(f,s)` | Observe published inputs while the owner is mounted. |
 | `∿! hook(f,s)` | `~! hook(f,s)` | Require a subscription that returns cleanup. |
 | `⊔ x [a,b]` | `slot x [a,b]` | A Slot. Replacing its children retains x. |
@@ -1326,7 +1326,7 @@ absence and two token identities while a second scope stays pinned.
 
 [The shared workspace](Workspace.lean) marks each factory that needs a
 resource across views. Put `∞ hook` after the constructor and before any
-watcher. The ASCII spelling is `share hook`.
+watcher. The ASCII spelling is `lease hook`.
 
 ```lean
 def sharedWorkspace := plankton% {
@@ -1341,11 +1341,11 @@ def sharedWorkspace := plankton% {
 }
 ```
 
-#### Does a factory depend on a share?
+#### Does a factory depend on a lease?
 
 A factory can have dependencies, a shared resource, both or neither.
 In `attach(paper)`, the editor depends on the paper. The dependency runs
-one way. The optional `share display` asks the host to open a display
+one way. The optional `lease display` asks the host to open a display
 for the editor instance. The constructor receives the paper. The pool
 keeps the cleanup returned by `display`.
 
@@ -1354,7 +1354,7 @@ The first window opens its display. The second keeps it alive. If one
 window switches to a newer version with a different editor instance,
 that instance gets its own display. The old display closes when the
 last window leaves the old instance. Two different factories spelling
-`share display` reuse the same host operation but have separate lifetimes.
+`lease display` reuse the same host operation but have separate lifetimes.
 
 #### Where does `display` come from?
 
@@ -1471,7 +1471,7 @@ generated code. The Lean theorems concern the model and decision table.
 
 ### When does the last view release a resource?
 
-The generated sessions use the lower-level `Pool` and `share` API. Sharing is by
+The generated sessions use the lower-level `Pool` and `lease` API. Sharing is by
 **pool and immutable owner token**. Two versions can share one token.
 Updating the paper to a new token gives it a separate lifetime, even when
 the values compare equal. Publishing an old version after the last release

@@ -13,7 +13,7 @@ inductive Form where
   | fold (input : String) (combine : Combiner)
   | single (capability : String)
   | own (exports make : String) (deps : List String)
-      (watch : Option Watch) (children : List Child) (lease : Option String)
+      (watch : Option Watch) (children : List Child) (leaseHook : Option String)
   | region (children : List Child)
   | group (children : List Child)
 

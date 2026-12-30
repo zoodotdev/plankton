@@ -37,7 +37,7 @@ export const p_app = [p_editor, p_sidebar] as const
 export { configure, replace } from './platform'
 export const createSession = () =>
   P.session([
-    P.share(p_paper, H.connect),
-    P.share(p_editor, H.display),
-    P.share(p_outline, H.display),
+    P.lease(p_paper, H.connect),
+    P.lease(p_editor, H.display),
+    P.lease(p_outline, H.display),
   ])

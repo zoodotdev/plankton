@@ -14,12 +14,12 @@ private def draw (n : String) (d : Decl) : List String :=
   | .single .. => [node "★"]
   | .group xs => node "≡" :: edges n xs
   | .region xs => node "⊔" :: edges n xs
-  | .own _ _ deps watch xs lease =>
+  | .own _ _ deps watch xs leaseHook =>
     let captures := deps.map fun dep => s!"p_{n} ==>|needs| p_{dep}"
     let signals := watch.elim [] fun ⟨h, obs, mode⟩ =>
       let label := if mode == .subscription then "∿! " ++ h else h
       obs.map fun token => s!"p_{token} -.->|{label}| p_{n}"
-    [node (lease.elim "⚙" (fun h => "⚙ ∞ " ++ h))] ++ captures ++ signals ++ edges n xs
+    [node (leaseHook.elim "⚙" (fun h => "⚙ ∞ " ++ h))] ++ captures ++ signals ++ edges n xs
 
 def generate (p : Checked) : String :=
   let lines := p.declarations.flatMap fun (n,d) => draw n d

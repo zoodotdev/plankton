@@ -52,14 +52,14 @@ function compare<G>(
 const original = S.configure([p_paper])
 compare(
   'Scoped',
-  new S.Pool([S.share(p_paper, acquire)]),
+  new S.Pool([S.lease(p_paper, acquire)]),
   original,
   original.update(p_paper, { title: 'Assembly' })
 )
 const snapshot = R.configure([refreshPaper])
 compare(
   'Refresh',
-  new R.Pool([R.share(refreshPaper, acquire)]),
+  new R.Pool([R.lease(refreshPaper, acquire)]),
   snapshot,
   snapshot.update(refreshPaper, { title: 'Assembly' })
 )
@@ -67,7 +67,7 @@ compare(
 // Different graphs can retain the same paper. Each editor must still
 // observe its own panels, and the shared connection outlives either view.
 const opened: AbortController[] = []
-const connection = S.share(p_paper, () => {
+const connection = S.lease(p_paper, () => {
   const controller = new AbortController()
   opened.push(controller)
   return () => controller.abort()
@@ -126,9 +126,9 @@ function record(id: number) {
   }
 }
 const failure = new S.Pool([
-  S.share(a, record),
-  S.share(b, record),
-  S.share(broken, () => {
+  S.lease(a, record),
+  S.lease(b, record),
+  S.lease(broken, () => {
     throw new Error('failed')
   }),
 ])
@@ -146,8 +146,8 @@ assert.deepEqual(calls.splice(0), [-1])
 
 // A failed release cannot strand siblings or cause double cleanup.
 const cleanup = new S.Pool([
-  S.share(a, record),
-  S.share(b, (id) => () => {
+  S.lease(a, record),
+  S.lease(b, (id) => () => {
     calls.push(-id)
     throw new Error('cleanup failed')
   }),
@@ -160,7 +160,7 @@ assert.deepEqual(calls, [1, -2, -1])
 // A view can leave by publishing a graph without the owner. Closing
 // that view again must never release another scope's share.
 calls.length = 0
-const group = new R.Pool([R.share(refreshPaper, acquire)])
+const group = new R.Pool([R.lease(refreshPaper, acquire)])
 const one = group.scope()
 const two = group.scope()
 const three = group.scope()
@@ -186,13 +186,13 @@ const failedWatch = S.owner<number>()({
   },
 })
 const managed = S.session([
-  S.share(failedWatch, (id) => () => {
+  S.lease(failedWatch, (id) => () => {
     acquired.push(id)
   }),
-  S.share(a, (id) => () => {
+  S.lease(a, (id) => () => {
     acquired.push(id)
   }),
-  S.share(b, (id) => () => {
+  S.lease(b, (id) => () => {
     acquired.push(id)
     throw new Error('stop failed')
   }),

@@ -68,13 +68,13 @@ def Decl.needs : Decl → List Capability
   | .single .. => [.services]
   | .group xs => xs.flatMap itemNeeds
   | .region xs => [.owners, .replacement] ++ xs.flatMap itemNeeds
-  | .own _ _ deps watch xs lease =>
+  | .own _ _ deps watch xs leaseHook =>
     let inputs := if deps.isEmpty then [] else [Capability.dependencies]
     let effects := match watch with
       | none => []
       | some ⟨_, _, .live⟩ => [Capability.observation]
       | some ⟨_, _, .subscription⟩ => [.observation, .subscription]
-    [.owners] ++ inputs ++ effects ++ (if lease.isSome then [.sharing] else []) ++ xs.flatMap itemNeeds
+    [.owners] ++ inputs ++ effects ++ (if leaseHook.isSome then [.sharing] else []) ++ xs.flatMap itemNeeds
 
 /-- Include every declaration, since any named extension can be mounted by the host. -/
 def requirements (p : Program) : List Capability :=
@@ -114,8 +114,8 @@ theorem supports_append (r : Platform) (a b : Program) :
 /-- The CLI's stronger policy rewrites only existing observations. -/
 def subscribeAll (p : Program) : Program :=
   p.map fun (n,d) => (n, match d with
-    | .own t m deps (some w) xs lease =>
-      .own t m deps (some { w with delivery := .subscription }) xs lease
+    | .own t m deps (some w) xs leaseHook =>
+      .own t m deps (some { w with delivery := .subscription }) xs leaseHook
     | other => other)
 
 private theorem noItemSubscription (x : Item) :
@@ -129,8 +129,8 @@ def Decl.hasSubscription : Decl → Bool
 private theorem subscription_iff (d : Decl) :
     Capability.subscription ∈ d.needs ↔ d.hasSubscription = true := by
   cases d using Decl.byForm with
-  | own _ _ deps watch xs lease =>
-    have ns : Capability.subscription ∉ (if lease.isSome then [Capability.sharing] else []) := by split <;> simp
+  | own _ _ deps watch xs leaseHook =>
+    have ns : Capability.subscription ∉ (if leaseHook.isSome then [Capability.sharing] else []) := by split <;> simp
     cases watch with
     | none => simp [Decl.needs, Decl.hasSubscription, noItemSubscription, ns]
     | some w =>
@@ -152,8 +152,8 @@ theorem sharing_inferred (p : Program) :
   constructor
   · rintro ⟨⟨n,d⟩, mem, used⟩
     cases d using Decl.byForm <;> try simp [Decl.needs, noItemSharing] at used
-    rename_i t m ds w xs lease
-    cases lease with
+    rename_i t m ds w xs leaseHook
+    cases leaseHook with
     | some h => exact ⟨⟨n,t,h⟩, _, mem, rfl⟩
     | none =>
       have noInputs : Capability.sharing ∉ (if ds.isEmpty then [] else [Capability.dependencies]) := by split <;> simp
@@ -162,8 +162,8 @@ theorem sharing_inferred (p : Program) :
       | some w => cases w with | mk _ _ delivery => cases delivery <;> simp_all
   · rintro ⟨x,⟨n,d⟩,mem,eq⟩
     cases d using Decl.byForm <;> try contradiction
-    rename_i t m ds w xs lease
-    cases lease <;> try contradiction
+    rename_i t m ds w xs leaseHook
+    cases leaseHook <;> try contradiction
     exact ⟨_, mem, by simp [Decl.needs]⟩
 
 end Plankton

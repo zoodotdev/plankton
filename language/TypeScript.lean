@@ -88,7 +88,7 @@ private def sharedExports (r : Runtime) (graph : Checked) : String :=
   match sharedOwners graph.declarations with
   | [] => ""
   | entries =>
-    let bindings := entries.map fun x => s!"P.share({ref x.name}, H.{x.hook})"
+    let bindings := entries.map fun x => s!"P.lease({ref x.name}, H.{x.hook})"
     "\nexport {configure, replace} from " ++ literal r.operations ++
       "\nexport const createSession = () => P.session([" ++ comma bindings ++ "])\n"
 
