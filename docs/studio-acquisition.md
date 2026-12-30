@@ -5,6 +5,8 @@ inside a keyed factory, even when the roots contain groups and bindings.
 In the Studio IFC Model Tree benchmark the median warm toggle fell from
 1.56 ms to 0.90 ms. The first edit still pays to build the checkpoint.
 
+For project-authored plugins see [installing snapshots and updating a provider](studio-snapshots.md).
+
 ## What ran
 
 The [Studio benchmark](https://github.com/KittyCAD/modeling-app) used

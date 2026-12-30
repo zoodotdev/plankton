@@ -294,6 +294,7 @@ written native examples above.
 - [Stable ordering](language/StableOrder.lean) and [complexity bounds](language/Complexity.lean)
 - [Open question · Incremental aggregation](docs/questions/001-incremental-aggregation.md)
 - [Open question · Retained children](docs/questions/002-branch-acquisition.md)
+- [Open question · Withdrawing dependent plugins](docs/questions/003-plugin-publication.md)
 
 Lean checks the reference models. Generated conformance traces give finite
 evidence for native implementations. They do not establish universal
