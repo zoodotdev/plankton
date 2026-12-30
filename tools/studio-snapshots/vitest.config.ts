@@ -10,7 +10,11 @@ export default defineConfig({
   test: {
     ...studio.test,
     projects: undefined,
-    include: ['scripts/snapshot-perf/registry.test.ts'],
+    include: [
+      process.env.PROFILE === '1'
+        ? 'scripts/snapshot-perf/recovery.test.ts'
+        : 'scripts/snapshot-perf/registry.test.ts',
+    ],
     reporters: ['default'],
   },
 })

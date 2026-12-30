@@ -184,9 +184,108 @@ Peak worker RSS rose from 273.94 to 289.44 MiB. The ranges overlapped
 Compare only within this paired run. The earlier withdrawal experiment
 used different workers.
 
+## Recovery profile
+
+On Studio `04bef48ba6` and Plankton `bcfc07e82f42`, repeated setup of the
+QuickJS engine dominated the 32-plugin update. Reusing the compiled engine
+while still creating fresh guest VMs reduced median recovery by 66%.
+Adding exact-source compilation reuse brought the observed reduction to
+78%. Both are benchmark experiments. Studio ships neither change here.
+
+Six fresh workers per mode ran in interleaved order, using in-memory
+file operations for comparison with the activation benchmark. The profile
+adds a provider update after eight installs. These measurements are from
+a new run. The earlier 266 ms and the new 238 ms are separate baselines.
+All entries are median elapsed milliseconds.
+
+| Affected plugins | Chain | One provider, direct consumers | Chain with engine reuse | Chain with both caches |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 33.87 | 33.10 | 14.44 | 11.43 |
+| 8 | 65.78 | 57.79 | 22.67 | 14.57 |
+| 16 | 127.79 | 106.79 | 50.44 | 31.65 |
+| 32 | 238.41 | 210.86 | 81.51 | 51.26 |
+
+Doubling the number of affected plugins roughly doubled baseline
+recovery on this range. A chain of 32 and a two-level graph with 31
+consumers both started 32 VMs. A binary tree can still grow rapidly
+with depth because each level adds twice as many distinct consumers.
+The experiment does not prove a complexity bound. Provider searches,
+dependency layers and contract checks can add nonlinear work.
+
+| Phase at 32 | Chain | Engine reuse | Both caches |
+| --- | ---: | ---: | ---: |
+| Snapshot reads and verification | 5.05 | 16.20 | 8.53 |
+| Plugin compilation | 16.82 | 13.62 | 0.00 |
+| QuickJS module startup | 178.03 | 11.60 | 10.21 |
+| Remaining VM setup and activation | 20.54 | 18.29 | 17.70 |
+| Two registry replacements | 3.21 | 3.25 | 3.01 |
+| Saving preferences and snapshot | 0.76 | 0.85 | 0.68 |
+| Other | 13.54 | 15.47 | 11.95 |
+| Total range | 211–297 | 68–125 | 48–127 |
+
+The module step fell by about 166 ms. Source caching eliminated 31
+recompilations but the full difference between the two cached medians
+cannot be attributed to compilation. Read time also varied. The median
+peak worker RSS was 340.4, 314.9 and 317.6 MiB respectively. Live heap
+after collection was 130.50, 130.57 and 130.43 MiB. Neither the small
+plugins nor the short run establish long-term cache costs.
+
+### Local file check
+
+A separate check used temporary directories, Studio's coordinated file
+operations, NodeFS and the same snapshot verifier. At 32 plugins the
+median across three fresh workers was 224.07 ms normally, 104.38 ms
+with engine reuse and 82.78 ms with both caches. Reads and verification
+accounted for 14.49, 36.97 and 35.70 ms respectively. The baseline and
+engine-only runs alternated, followed by three runs with both caches.
+These files were just written and could be in the OS cache. The fixture
+does not measure cold disks, remote storage or browser persistence.
+Once engine setup gets cheaper it is worth testing bounded concurrent
+reads, retaining verification and checking revocations before publication.
+
+### What the profiler measures
+
+The [profile fixture](../tools/studio-snapshots/recovery.test.ts) measures
+wall time in the same Studio host and checks that a provider update causes
+two replacements. At size 32 it verifies 31 snapshot reads, 32 fresh
+runtimes and 32 distinct WebAssembly memories. The replacement provider
+is already compiled at the start of the timer. Dependent reads include
+digest verification and decoding. Compilation includes manifest parsing,
+Sucrase transformation and module checks. QuickJS module startup includes
+loading the embedded engine and instantiation. That interval is nested
+inside runtime creation and is subtracted to obtain the remaining VM
+time, including context setup, bridge installation and guest activation.
+The remainder includes dependency checks, withdrawal, cleanup, scheduling
+and any work outside those timed calls. Async wall times can include GC
+and contention. The fixture does not measure CPU samples.
+
+The engine experiment observes the first QuickJS instantiation in an
+isolated test worker, immediately restores the spy, then passes the
+compiled WebAssembly module to QuickJS via `newVariant`. Studio still
+creates a new instance and guest context for every generation. No VM,
+guest heap, permission grant or callback passes from an old generation to
+a new one. A production implementation should package the matching engine
+binary explicitly and cache its compiled module per engine build. The
+test spy belongs only in the benchmark.
+
+The source experiment retains successful compilation results by exact
+source text in the worker. Every consumer still reads and verifies its
+snapshot. A production cache should be bounded, scoped to the account
+and invalidated on compiler or SDK changes. Continue checking current
+permissions, contracts and provider availability on each activation.
+
+### Perceived latency
+
+`install()` currently includes the transaction outcome. A separate saved
+acknowledgement could let the editor show “Saved, activating…” and keep
+working while a readiness promise tracks publication or failure. Only
+the final publication can establish that commands are ready. During
+that interval revoked callbacks must stay unavailable. This is an API
+and UX option, independent of the measured code reuse.
+
 ## Method
 
-The [fixture](../tools/studio-snapshots/registry.test.ts) loads the bundled
+The [fixture](../tools/studio-snapshots/scenario.ts) loads the bundled
 Studio registry in happy-dom and injects the personal plugin host beside
 the normal personal plugin entry. It uses Studio's snapshot and TOML
 serialization, in-memory file operations, real isolated plugin sessions,
@@ -237,3 +336,24 @@ for each group of six successful runs. Build the TypeScript libraries with
 `npm ci && npm run build` at each Plankton revision. Keeping copies of
 `libraries/typescript/dist` under Studio's node_modules lets both use the
 same Studio dependencies.
+
+### Profile snapshot recovery
+
+Use the same command and directory as above on the transactional activation
+branch with the optimized Plankton entry. Set `PROFILE=1` and start a fresh
+process for each sample. The profile includes an additional update at eight
+plugins. Leave the other flags unset unless shown.
+
+| Mode | Additional environment |
+| --- | --- |
+| Chain baseline | — |
+| Direct consumers | `STAR=1` |
+| Reuse compiled QuickJS | `REUSE_ENGINE=1` |
+| Reuse QuickJS and plugin compilation | `REUSE_ENGINE=1 REUSE_SOURCE=1` |
+| Local files | `DISK=1`, optionally with the cache flags above |
+
+Keep a separate log per worker and group by mode. Run
+`python3 "$PLANKTON/tools/studio-snapshots/profile.py" mode-*.log`.
+The `module` column is QuickJS engine setup and `vm` is the remainder of
+runtime creation. `other` is calculated within each worker before taking
+medians. Do not sum independently rounded medians to reconstruct totals.
