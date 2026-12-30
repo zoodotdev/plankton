@@ -1,5 +1,5 @@
 name = "plankton"
-defaultTargets = ["OwnershipEquivalence", "LocalTests", "GenerateTape", "StableOrder", "IndexIR", "ChangeCases", "OrderedCode", "Ordered", "TapePolicy", "Complexity", "MeasuredTests", "Adaptive", "IndexedEngine", "Measured", "MeasuredTree", "IndexedTests", "IndexedBench", "Indexed", "IndexedCursor", "IncrementalTests", "IncrementalBench", "Incremental", "ChangeExample", "Change", "Independence", "Algebra", "PlanktonPrelude", "PlanktonStdLib", "NativeScopes", "SharedOwnership", "VersionScope", "TypeScriptPlatforms", "TypeScriptSnapshots", "Profiles", "TypeScriptSync", "TinyPulse", "Synchronous", "Plankton", "Workspace", "TypeScript", "TypeScriptRuntime", "RuntimeIR", "TypeScriptIR", "Diagram", "Rust", "Elm", "Interface", "Platform", "Platforms", "Link", "WorkspaceHosts", "Portability", "Laws", "Conformance", "RegistryLaws", "Planning", "Lifecycle", "Instructions"]
+defaultTargets = ["CleanupOrder", "OwnershipEquivalence", "LocalTests", "GenerateTape", "StableOrder", "IndexIR", "ChangeCases", "OrderedCode", "Ordered", "TapePolicy", "Complexity", "MeasuredTests", "Adaptive", "IndexedEngine", "Measured", "MeasuredTree", "IndexedTests", "IndexedBench", "Indexed", "IndexedCursor", "IncrementalTests", "IncrementalBench", "Incremental", "ChangeExample", "Change", "Independence", "Algebra", "PlanktonPrelude", "PlanktonStdLib", "NativeScopes", "SharedOwnership", "VersionScope", "TypeScriptPlatforms", "TypeScriptSnapshots", "Profiles", "TypeScriptSync", "TinyPulse", "Synchronous", "Plankton", "Workspace", "TypeScript", "TypeScriptRuntime", "RuntimeIR", "TypeScriptIR", "Diagram", "Rust", "Elm", "Interface", "Platform", "Platforms", "Link", "WorkspaceHosts", "Portability", "Laws", "Conformance", "RegistryLaws", "Planning", "Lifecycle", "Instructions"]
 
 [[lean_lib]]
 name = "Plankton"
@@ -190,3 +190,6 @@ name = "LocalTests"
 
 [[lean_lib]]
 name = "OwnershipEquivalence"
+
+[[lean_lib]]
+name = "CleanupOrder"
