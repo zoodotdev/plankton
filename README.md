@@ -1,8 +1,75 @@
 # Plankton
 
-Plankton is a family of libraries for composing application extensions.
-A **facet** collects contributions, a **service** selects a provider, and a
-**factory** manages an instance and its dependencies.
+Plankton lets features join and leave a running application. Each feature
+declares what it contributes and which resources it needs. A **registry**
+assembles those declarations and keeps shared resources alive for as long
+as anyone in the registry needs them.
+
+## Conceptual overview
+
+Imagine a neighborhood noticeboard. The courtyard advertises a seed swap.
+The bike co-op can temporarily take over the marquee to offer free charging.
+Both use the same solar feed. When the co-op leaves, the seed swap should
+reappear immediately and the solar feed should stay connected.
+
+Plankton answers two questions independently.
+
+### What should people see?
+
+A **facet** defines how to combine contributions into one value. The
+noticeboard collects a list of messages. A **binding** supplies one message
+to that list. Each feature can contribute without knowing who else does.
+
+The registry orders contributions by precedence, breaking ties in declaration
+order. Within a facet, the first contribution for each **key** wins.
+Both notices use the key `marquee`, so the co-op's higher-priority message
+temporarily hides the courtyard's. A notice with a different key can appear
+alongside either one.
+
+A **service** is useful when a caller needs one provider, such as a way to
+unlock a bike. After selection, zero providers means the service is missing,
+one makes it available, and several are a conflict.
+
+### What must stay alive?
+
+A **factory** creates an instance. It declares its dependencies and can
+export a value to its consumers. Follow the arrows to see what each
+factory needs.
+
+```text
+Courtyard ───┐
+             ├──▶ Solar feed ──▶ Microgrid
+Bike co-op ──┘
+```
+
+The registry connects the microgrid first, then the feed. Both consumers
+get the same feed instance. **Losing the marquee does not release the
+courtyard's dependency.** Removing the last consumer disconnects the feed
+before the grid.
+
+### How does the application change?
+
+A binding, a factory or a group of extensions is an **extension**. A
+**slot** holds a group whose children can be replaced while the slot stays
+in place. The application can express the whole change in three steps.
+
+```ts
+const neighborhood = slot([courtyard])
+await app.configure([neighborhood])                     // Seed swap
+await app.replace(neighborhood, [courtyard, bikeCoop])  // Free charging
+await app.replace(neighborhood, [courtyard])            // Seed swap
+```
+
+In the TypeScript registry, replacement prepares the new instances before
+publishing their contributions together. If preparation fails, the registry
+cleans up the new instances and keeps the previous configuration visible.
+A successful change retires resources that are no longer needed.
+
+Use a declared dependency when a factory needs a particular instance to do
+its work. Use an **observation** when a consumer should follow a changing
+value, such as the current list of notices, while staying mounted.
+
+## Choose a native library
 
 **Write your application in TypeScript, Rust, Elm or Forth.** The native
 libraries include their generated code. Native builds use their own toolchains.
@@ -22,16 +89,9 @@ state transitions. Gforth runs synchronous hooks on snapshot publication.
 
 ## Run an application
 
-A neighborhood noticeboard advertises a seed swap. When the rooftop
-panels produce more power than the block needs, the bike co-op posts a
-higher-priority notice under the same key, `marquee`. As clouds roll in,
-the co-op withdraws its notice and the original message reappears.
-
-One registry holds the neighborhood. Two factories, the courtyard and
-bike co-op, both depend on the same solar feed. The feed depends on the
-microgrid. Plankton connects the grid first, keeps both connections alive
-as the co-op comes and goes, and disconnects the feed before the grid
-when the last consumer leaves. Log messages simulate the connections.
+All four examples simulate the same connections and print the same trace.
+The solar feed reports a constant surplus. Adding and removing the co-op
+changes which notice appears.
 
 ```text
 Microgrid connected
@@ -52,10 +112,8 @@ Microgrid disconnected
 | Courtyard | Seed swap | Keep |
 | Neither | None | Disconnect |
 
-The marquee key decides which notice wins. Dependencies decide which
-resources stay alive. The courtyard still uses the feed while the bike co-op
-has the winning notice. No application counts references or opens a second
-registry. [Lean checks the ownership strategies](language/README.md#ownership-at-publication)
+The application uses one registry. It never counts references itself.
+[Lean checks the ownership strategies](language/README.md#ownership-at-publication)
 at the boundary of each complete graph update.
 
 The TypeScript and Rust examples replace the children of a slot. Elm
