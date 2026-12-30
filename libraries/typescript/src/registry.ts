@@ -1,15 +1,15 @@
 import { signal } from '@preact/signals-core'
 import type {
   ContributionInfo,
-  Facet,
-  Instance,
   Extension,
+  Facet,
+  Factory,
+  Instance,
   Key,
   Origin,
   ScopeHost,
   Service,
   Signal,
-  Factory,
 } from './algebra.js'
 import {
   createScope,
@@ -21,12 +21,15 @@ import {
 import {
   acquire,
   assertReadable,
+  changedOwners,
   cleanups,
   disposalOrder,
   observe,
+  type Pages,
   publishBatch,
-  replaceChildren,
   reconcile,
+  replaceChildren,
+  splicePlan,
 } from './lifecycle.generated.js'
 import { formatPath, type ItemPath } from './path.js'
 import { DependencyCycleError, plan } from './planner.js'
@@ -75,7 +78,7 @@ interface Mounted {
 export class Registry implements ScopeHost {
   private roots: readonly Extension[] = []
   private mounted = new Map<Key, Mounted>()
-  private disposal: readonly Mounted[] = []
+  private disposal: Pages = []
   private clears = new Set<() => void>()
   private phase: 'idle' | 'acquiring' | 'settling' | 'disposed' = 'idle'
   private combining = 0
@@ -125,16 +128,21 @@ export class Registry implements ScopeHost {
 
   /** @internal Called by service facades and mutation methods before changing state. */
   assertMutable(): void {
-    if (this.combining) throw new Error('Cannot mutate while combining a Facet')
+    if (this.combining) {
+      throw new Error('Cannot mutate while combining a Facet')
+    }
   }
 
   dispose(): Promise<void> {
     this.assertMutable()
-    if (this.shutdown) return this.shutdown
-    if (this.phase !== 'idle')
+    if (this.shutdown) {
+      return this.shutdown
+    }
+    if (this.phase !== 'idle') {
       return Promise.reject(
         new Error('A reconciliation is already in progress')
       )
+    }
     this.shutdown = this.reconcile([])
     return this.shutdown
   }
@@ -167,7 +175,11 @@ export class Registry implements ScopeHost {
     const writes = new Map<() => void, () => void>()
     const registrations: { precedence: number; install: () => void }[] = []
     const debugItems: DebugItem[] = []
-    let order: readonly Mounted[] = []
+    const previous = this.disposal
+    const old = this.mounted
+    const registration: Key[] = []
+    let aligned = true
+    let edit: ReturnType<typeof splicePlan>
     const seen = new Set<Key>()
     const selected = new Map<Key, Extension>()
     const active = new Map<Key, ItemPath>()
@@ -180,7 +192,9 @@ export class Registry implements ScopeHost {
       const entries = plan(items, selected)
       // Declared definitions are selected before `create` reveals any children.
       // Later plans must discard losing definitions before expanding dependencies.
-      for (const entry of entries) selected.set(itemKey(entry.item), entry.item)
+      for (const entry of entries) {
+        selected.set(itemKey(entry.item), entry.item)
+      }
       for (const entry of entries) {
         const [root, ...steps] = entry.path
         const path: ItemPath = parent
@@ -188,14 +202,17 @@ export class Registry implements ScopeHost {
           : entry.path
         const item = entry.item
         const key = itemKey(item)
-        if ('create' in item && active.has(key)) {
+        const firstPath = active.get(key)
+        if ('create' in item && firstPath !== undefined) {
           const paths = [...active.values()]
           throw new DependencyCycleError([
-            ...paths.slice(paths.indexOf(active.get(key)!)),
+            ...paths.slice(paths.indexOf(firstPath)),
             path,
           ])
         }
-        if (seen.has(key)) continue
+        if (seen.has(key)) {
+          continue
+        }
         seen.add(key)
         if ('install' in item) {
           const origin = owner ?? originFor(key, path)
@@ -214,7 +231,9 @@ export class Registry implements ScopeHost {
                 install: () => {
                   const cell = facet.cell(this)
                   const commit = cell.stage(writes, read, info)
-                  if (commit) writes.set(cell.clear, commit)
+                  if (commit) {
+                    writes.set(cell.clear, commit)
+                  }
                 },
               })
             },
@@ -228,10 +247,11 @@ export class Registry implements ScopeHost {
           item.dependencies ?? {}
         )) {
           const acquired = next.get(itemKey(dependency))
-          if (!acquired || acquired.definition !== dependency)
+          if (!acquired || acquired.definition !== dependency) {
             throw new Error(
               `Dependency ${JSON.stringify(name)} does not match the selected Factory`
             )
+          }
           dependencies.set(name, acquired)
         }
         const acquired = acquire<Mounted>(
@@ -273,17 +293,45 @@ export class Registry implements ScopeHost {
             : undefined
         )
         next.set(key, mounted)
+        registration.push(key)
+        // A nested group or previously mounted child needs the general scan.
+        if (
+          aligned &&
+          mounted.children.some((child) =>
+            'create' in child ? next.has(itemKey(child)) : !('install' in child)
+          )
+        ) {
+          aligned = false
+        }
         debugItems.push({ kind: 'factory', key, origin: mounted.origin })
         visit(mounted.children, path, mounted.origin)
         active.delete(key)
       }
     }
 
-    return reconcile(this.mounted, next, this.disposal, {
+    return reconcile(old, next, {
+      retirements: () => changedOwners(previous, old, edit),
+      starts() {
+        if (!aligned || edit.end - edit.start === next.size) {
+          return next
+        }
+        const candidates: [Key, Mounted][] = []
+        for (let i = edit.start; i < edit.end; i++) {
+          const key = registration[i]
+          const mounted = next.get(key)
+          if (mounted) {
+            candidates.push([key, mounted])
+          }
+        }
+        return candidates
+      },
       begin: () => {
-        if (this.phase === 'disposed') throw new Error('Registry is disposed')
-        if (this.phase !== 'idle')
+        if (this.phase === 'disposed') {
+          throw new Error('Registry is disposed')
+        }
+        if (this.phase !== 'idle') {
           throw new Error('A reconciliation is already in progress')
+        }
         if (replacement && !this.mounted.has(itemKey(replacement.factory))) {
           throw new Error('Cannot replace an unmounted Factory')
         }
@@ -291,7 +339,14 @@ export class Registry implements ScopeHost {
       },
       prepare: () => {
         visit(roots)
-        order = disposalOrder(next)
+        edit = splicePlan(
+          previous,
+          aligned
+            ? registration
+            : disposalOrder(next)
+                .reverse()
+                .map((m) => m.key)
+        )
         for (const registration of ordered(registrations)) {
           registration.install()
         }
@@ -302,7 +357,7 @@ export class Registry implements ScopeHost {
       publish: () => {
         this.roots = roots
         this.mounted = next
-        this.disposal = order
+        this.disposal = edit.pages
         const previous = this.clears
         this.clears = new Set(writes.keys())
         publishBatch(previous, writes, () => {
@@ -328,7 +383,9 @@ async function release(
   const failures: unknown[] = []
   for (const mounted of instances) {
     for (const cleanup of cleanups(mounted)) {
-      if (!cleanup) continue
+      if (!cleanup) {
+        continue
+      }
       try {
         await cleanup()
       } catch (error) {
@@ -340,9 +397,12 @@ async function release(
     ? new AggregateError(failures, 'Factory cleanup failed')
     : undefined
   if (primary) {
-    if (cleanup)
+    if (cleanup) {
       throw new AggregateError([primary.error, cleanup], primary.message)
+    }
     throw primary.error
   }
-  if (cleanup) throw cleanup
+  if (cleanup) {
+    throw cleanup
+  }
 }

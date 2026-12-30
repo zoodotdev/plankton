@@ -178,6 +178,7 @@ def disposal (keyType mounted active completed : String) (cycle collect : Code)
 /-- Only managed drivers supply release and start handlers. A handler chooses
 the native collection and exception protocol. The compiler selects its members. -/
 structure Managed where
+  candidates : String := "next"
   start : Code
   release : Pool → (String → String) → Code
 
@@ -196,7 +197,7 @@ private def lower (d : Driver mode) (prepare : Expr → Code) : Instruction mode
   | .start => match d.hooks with
     | .managed ops => match ops.start with
       | .skip => .skip
-      | start => .loop (.each "[key,mounted]" "next")
+      | start => .loop (.each "[key,mounted]" ops.candidates)
           (guardIf (filterBy .start "old.has(key)") start)
   | .release pool => match d.hooks with
     | .managed ops => ops.release pool (filterBy (match pool with

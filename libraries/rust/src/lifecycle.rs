@@ -36,7 +36,61 @@ fn cleanup_order(
 ) -> [(HookPhase, Option<Cleanup>); 2] {
     [(HookPhase::Stop, stop), (HookPhase::Dispose, dispose)]
 }
+// Keys only. Reused pages cannot keep old instances or hooks alive.
+type CleanupPages = Vec<Rc<[FactoryKey]>>;
+struct CleanupEdit {
+    pages: CleanupPages,
+    removed: std::ops::Range<usize>,
+    inserted: std::ops::Range<usize>,
+}
 impl Draft {
+    fn cleanup_edit(&self, previous: &CleanupPages) -> Result<CleanupEdit, RegistryError> {
+        const WIDTH: usize = 64;
+        let mut repaired;
+        let keys = if self.needs_repair {
+            repaired = self.disposal_order()?;
+            repaired.reverse();
+            &repaired
+        } else {
+            &self.order
+        };
+        let (mut left, mut right, mut start, mut end) = (0, previous.len(), 0, keys.len());
+        while left < right {
+            let page = &previous[left];
+            if start + page.len() > end
+                || (page.len() < WIDTH && start + page.len() != end)
+                || keys[start..start + page.len()] != **page
+            {
+                break;
+            }
+            left += 1;
+            start += page.len();
+        }
+        while right > left {
+            let page = &previous[right - 1];
+            if end - start < page.len()
+                || (page.len() < WIDTH && right < previous.len() && end - start > page.len())
+                || keys[end - page.len()..end] != **page
+            {
+                break;
+            }
+            right -= 1;
+            end -= page.len();
+        }
+        let mut pages = previous[..left].to_vec();
+        pages.extend(keys[start..end].chunks(WIDTH).map(Rc::<[FactoryKey]>::from));
+        pages.extend_from_slice(&previous[right..]);
+        let inserted = if self.needs_repair {
+            0..keys.len()
+        } else {
+            start..end
+        };
+        Ok(CleanupEdit {
+            pages,
+            removed: left..right,
+            inserted,
+        })
+    }
     fn disposal_order(&self) -> Result<Vec<FactoryKey>, RegistryError> {
         // Captures precede their consumers. Only a child already in the
         // registration prefix can invalidate the reverse traversal.
@@ -96,7 +150,7 @@ impl Registry {
         &mut self,
         roots: Vec<Extension>,
         draft: Draft,
-        result: Result<(Vec<FactoryKey>, Snapshot), RegistryError>,
+        result: Result<(CleanupEdit, Snapshot), RegistryError>,
     ) -> Settlement {
         let (disposal, snapshot) = match result {
             Ok(pair) => pair,
@@ -113,20 +167,20 @@ impl Registry {
                 return Settlement::Rollback { cause, acquired };
             }
         };
-        let removed = self
-            .disposal
+        let removed = self.disposal[disposal.removed]
             .iter()
+            .rev()
+            .flat_map(|page| page.iter().rev())
             .filter(|&key| !draft.mounted.contains_key(key))
             .map(|key| self.mounted[key].instance.clone())
             .collect();
-        let added = draft
-            .order
+        let added = draft.order[disposal.inserted]
             .iter()
             .filter(|&key| !self.mounted.contains_key(key))
             .map(|key| draft.mounted[key].instance.clone())
             .collect();
         self.roots = roots;
-        self.disposal = disposal;
+        self.disposal = disposal.pages;
         self.mounted = draft.mounted;
         self.published.publish(snapshot);
         Settlement::Commit { removed, added }

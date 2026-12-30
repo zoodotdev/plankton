@@ -141,3 +141,35 @@ fn repairing_an_earlier_child_pulls_consumers_past_unrelated_roots() {
         assert_eq!(*trace.borrow(), ["consumer", "child", "owner", "other"]);
     });
 }
+
+#[test]
+fn replacement_across_cleanup_pages_keeps_unchanged_resources_live() {
+    futures_lite::future::block_on(async {
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let leaf = |id: i32| {
+            let events = events.clone();
+            Factory::new(Dependencies::none(), move |(), _| {
+                let events = events.clone();
+                Ok(Instance::new(()).on_start_with_cleanup(move || {
+                    events.borrow_mut().push(id);
+                    Ok(move || {
+                        events.borrow_mut().push(-id);
+                        Ok(())
+                    })
+                }))
+            })
+        };
+        let mut items = (1..=190).map(|id| leaf(id).into()).collect::<Vec<_>>();
+        let root = slot(items.clone());
+        let mut registry = Registry::new();
+        registry.configure(vec![root.clone().into()]).await.unwrap();
+        events.borrow_mut().clear();
+        items.splice(61..65, [leaf(201).into(), leaf(202).into()]);
+        registry.replace(&root, items).await.unwrap();
+        assert_eq!(*events.borrow(), [-65, -64, -63, -62, 201, 202]);
+        events.borrow_mut().clear();
+        registry.dispose().await.unwrap();
+        assert_eq!(events.borrow().len(), 188);
+        assert_eq!(&events.borrow()[123..128], [-67, -66, -202, -201, -61]);
+    });
+}

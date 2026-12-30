@@ -521,7 +521,7 @@ pub struct Registry {
     published: Rc<Published>,
     roots: Vec<Extension>,
     mounted: HashMap<FactoryKey, Mounted>,
-    disposal: Vec<FactoryKey>,
+    disposal: CleanupPages,
     disposed: bool,
     pending: Option<PendingSettlement>,
 }
@@ -749,7 +749,7 @@ impl Registry {
         };
         let result = draft
             .acquire(&roots, None, None, self)
-            .and_then(|()| draft.disposal_order())
+            .and_then(|()| draft.cleanup_edit(&self.disposal))
             .and_then(|order| {
                 let snapshot = draft.snapshot();
                 snapshot.validate_facet_dependencies()?;
@@ -783,6 +783,7 @@ struct Draft {
     mounted: HashMap<FactoryKey, Mounted>,
     exports: HashMap<FactoryKey, Rc<dyn Any>>,
     order: Vec<FactoryKey>,
+    needs_repair: bool,
     active: Vec<(FactoryKey, ItemPath)>,
     bindings: Vec<(Binding, ContributionInfo)>,
     seen_bindings: HashSet<usize>,
@@ -909,6 +910,11 @@ impl Draft {
         self.exports
             .insert(key.clone(), mounted.instance.exports.clone());
         self.mounted.insert(key.clone(), mounted.clone());
+        if !self.needs_repair && !mounted.children.is_empty() {
+            let mut earlier = Vec::new();
+            self.add_children(&mounted.children, &mut earlier);
+            self.needs_repair = !earlier.is_empty();
+        }
         self.items.push(InspectedItem {
             kind,
             path: path.clone(),

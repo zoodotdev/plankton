@@ -18,6 +18,80 @@ interface Owner {
   stop?: Instance['dispose']
 }
 
+// Pages are in reverse cleanup order and never capture a version's instances.
+export type Pages = readonly (readonly Key[])[]
+const width = 64
+
+export function splicePlan(previous: Pages, keys: readonly Key[]) {
+  function matches(page: readonly Key[], offset: number) {
+    for (let i = 0; i < page.length; i++) {
+      if (page[i] !== keys[offset + i]) {
+        return false
+      }
+    }
+    return true
+  }
+  let left = 0,
+    start = 0,
+    right = previous.length,
+    end = keys.length
+  while (left < right) {
+    const page = previous[left]
+    if (
+      start + page.length > end ||
+      (page.length < width && start + page.length !== end) ||
+      !matches(page, start)
+    ) {
+      break
+    }
+    start += page.length
+    left++
+  }
+  while (right > left) {
+    const page = previous[right - 1]
+    if (
+      end - page.length < start ||
+      (page.length < width &&
+        right < previous.length &&
+        end - start > page.length) ||
+      !matches(page, end - page.length)
+    ) {
+      break
+    }
+    end -= page.length
+    right--
+  }
+  if (left === right && start === end) {
+    return { pages: previous, left, right, start, end }
+  }
+  const pages = previous.slice(0, left)
+  for (let i = start; i < end; i += width) {
+    pages.push(keys.slice(i, Math.min(end, i + width)))
+  }
+  for (let i = right; i < previous.length; i++) {
+    pages.push(previous[i])
+  }
+  return { pages, left, right, start, end }
+}
+
+export function changedOwners<T>(
+  previous: Pages,
+  old: ReadonlyMap<Key, T>,
+  edit: ReturnType<typeof splicePlan>
+) {
+  const result: T[] = []
+  for (let i = edit.right - 1; i >= edit.left; i--) {
+    const page = previous[i]
+    for (let j = page.length - 1; j >= 0; j--) {
+      const value = old.get(page[j])
+      if (value !== undefined) {
+        result.push(value)
+      }
+    }
+  }
+  return result
+}
+
 export function acquire<T extends Owner>(
   current: T | undefined,
   dependencies: ReadonlyMap<string, T>,
@@ -209,8 +283,9 @@ type Release<T> = (instances: readonly T[], failure?: Failure) => Promise<void>
 export async function reconcile<T extends Owner>(
   old: ReadonlyMap<Key, T>,
   next: ReadonlyMap<Key, T>,
-  previous: readonly T[],
   host: {
+    retirements(): T[]
+    starts(): Iterable<readonly [Key, T]>
     begin(): void
     prepare(): void
     settling(): void
@@ -241,13 +316,13 @@ export async function reconcile<T extends Owner>(
     }
     try {
       await release(
-        previous.filter((m) => !next.has(m.key)),
+        host.retirements().filter((m) => !next.has(m.key)),
         failure
       )
     } catch (error) {
       failures.push(error)
     }
-    for (const [key, mounted] of next) {
+    for (const [key, mounted] of host.starts()) {
       if (!old.has(key)) {
         try {
           mounted.stop = mounted.instance.start?.() || undefined

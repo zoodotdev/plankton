@@ -1118,6 +1118,32 @@ A failed draft with contradictory edges still unwinds in reverse
 acquisition order to protect captures. Elm preserves its existing
 dependency ordering without imposing managed child ownership.
 
+TypeScript and Rust now share unchanged cleanup order across publications.
+[PersistentCleanup.lean](PersistentCleanup.lean) models an edit as two
+unchanged ends and a replaced middle. Each page contains at most 64 keys
+in reverse cleanup order. The registry checks for earlier children during
+acquisition. Aligned drafts use the registration sequence directly. Other
+drafts run the repair above, then store its reversed result. Publication
+installs the new pages only after successful preparation. Rollback keeps
+the previous pages and unwinds the provisional graph independently.
+
+`Match.transition` proves exact reconstruction for any matching page cuts,
+including matches after insertions or deletions. Filtering the old middle
+against all next keys gives the same retirement order as filtering the
+entire old plan. The dual result holds for starts when the new pages are
+in acquisition order. Repaired drafts use the original acquisition order
+for starts. `plannedRetire` connects this result to the full release walk
+under its existing hypotheses. The native matcher and its alignment check
+are tested separately.
+
+`candidates` bounds retirement candidates by 64 times the number of old
+pages between the cuts. Widely separated edits can include a large
+unchanged middle. Matching keys still takes linear time, and each draft
+still visits the registry. The page directory costs one reference per
+page. Matching pages share key storage across versions, and removed keys
+are looked up in the old mounted table. There is no retained history
+chain. See [measurement details](../docs/targets.md#registry-replacement).
+
 Gforth allocates fresh tokens and accepts only earlier dependencies in the
 same registry. `Registered.ready` proves this yields a dependency-first
 order. `Complete.add` preserves the cache invariant and `Complete.demand`
