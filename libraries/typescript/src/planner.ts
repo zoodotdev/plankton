@@ -1,6 +1,6 @@
-import type { Binding, Extension, Key, Factory } from './algebra'
-import { formatPath, type ItemPath } from './path'
-import { traverse } from './planner.generated'
+import type { Binding, Extension, Key, Factory } from './algebra.js'
+import { formatPath, type ItemPath } from './path.js'
+import { traverse } from './planner.generated.js'
 
 /** A unique executable item and the path where planning first encountered it. */
 interface PlannedItem {

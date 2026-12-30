@@ -3,13 +3,16 @@
   "private": true,
   "license": "MIT",
   "workspaces": [
-    "targets/typescript/registry"
+    "libraries/typescript"
   ],
   "scripts": {
+    "build": "npm run build --workspace plankton",
+    "generate": "sh language/generate-libraries.sh",
+    "check:generated": "sh language/generate-libraries.sh --check",
     "test": "npm run integration && npm run verify",
     "verify": "node tools/targets.mjs verify",
     "bench": "node tools/targets.mjs bench",
-    "integration": "node --test tools/*.test.mjs && vitest run targets/typescript/registry/src && sh language/check-platforms.sh --integration"
+    "integration": "npm run build && node --test tools/*.test.mjs && vitest run libraries/typescript/src && sh language/check-platforms.sh --integration"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.0",

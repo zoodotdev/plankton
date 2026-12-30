@@ -4,11 +4,13 @@ if ! command -v gforth >/dev/null; then
   echo "Install Gforth (brew install gforth or apt install gforth)" >&2
   exit 1
 fi
+library="$TARGET/../../libraries/forth"
 case "$1" in
   verify)
-    cp "$TARGET"/ordered/*.fs .
-    set -- example.fs -e check-example verify.fs cases.fs ;;
-  bench) set -- bench.fs ;;
+    # Compare fresh output before testing the same entrypoint as clients.
+    diff -u "$library/policy.fs" policy.fs
+    diff -u "$library/commit.fs" commit.fs
+    exec gforth "$library/plankton.fs" "$TARGET/ordered/check.fs" -e check-example "$TARGET/ordered/verify.fs" cases.fs -e bye ;;
+  bench) exec gforth "$library/plankton.fs" "$TARGET/ordered/bench.fs" -e bye ;;
   *) exit 2 ;;
 esac
-exec gforth store.fs policy.fs order.fs adaptive.fs snapshots.fs commit.fs "$@" -e bye

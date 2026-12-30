@@ -1,4 +1,4 @@
-import { decide } from './policy'
+import { decide } from './policy.js'
 
 type Stack<T> = { readonly value: T; readonly tail: Stack<T> } | null
 type Tree<T> =

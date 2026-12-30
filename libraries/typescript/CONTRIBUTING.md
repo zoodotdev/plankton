@@ -1,7 +1,7 @@
 # Contributing to Plankton
 
 Start with the [README](README.md) for the algebra and examples. Follow the
-[repository contributor guide](../../../CONTRIBUTING.md) for dependencies and generated
+[repository contributor guide](../../CONTRIBUTING.md) for dependencies and generated
 artifacts. Run the commands below from the repository root.
 
 ## Keep the algebra small
@@ -24,23 +24,23 @@ artifacts. Run the commands below from the repository root.
 
 ## Changing contribution selection or service resolution
 
-Edit the [Lean models and generator](../../../language/README.md#the-language-and-the-typescript-runtime)
+Edit the [Lean models and generator](../../language/README.md#the-language-and-the-typescript-runtime)
 and run `sh language/generate-policy.sh`. Commit the generated
 `src/policy.generated.ts` with the model change. Run
 `sh language/check.sh` to check for drift and exercise the local package.
 
 ## Changing dependency planning
 
-Edit [the traversal model](../../../language/Planning.lean) and
-[its TypeScript emitter](../../../language/GeneratePlanner.lean). Regenerate
+Edit [the traversal model](../../language/Planning.lean) and
+[its TypeScript emitter](../../language/GeneratePlanner.lean). Regenerate
 `src/planner.generated.ts` with `sh language/generate-planner.sh`.
 Run `sh language/check.sh` to compare the public planner with
 Lean and run the package tests for paths, groups and registry behavior.
 
 ## Changing reconciliation and observation
 
-Edit [the lifecycle rules](../../../language/Lifecycle.lean) and
-[their emitter](../../../language/GenerateLifecycle.lean). Run
+Edit [the lifecycle rules](../../language/Lifecycle.lean) and
+[their emitter](../../language/GenerateLifecycle.lean). Run
 `sh language/generate-lifecycle.sh` and commit the generated
 `src/lifecycle.generated.ts`. Run `sh language/check.sh` for
 the reference traces and the package tests for async scheduling and errors.
@@ -72,7 +72,7 @@ Start with affected tests, then run the package suite. Runtime or API changes al
 need tests for affected app consumers and a repository typecheck.
 
 ```sh
-npx vitest run targets/typescript/registry/src
+npx vitest run libraries/typescript/src
 npm test
 ```
 

@@ -23,7 +23,7 @@ function measure(entry, inputs, extraExports = '') {
     assert.deepEqual(files.sort(), [...inputs, '<stdin>'].sort())
   } else {
     assert.equal(
-      files.includes('../targets/typescript/registry/src/registry.ts'),
+      files.includes('../libraries/typescript/src/registry.ts'),
       entry === 'preact.ts'
     )
     assert.ok(files.some((file) => file.includes('@preact/signals-core/')))

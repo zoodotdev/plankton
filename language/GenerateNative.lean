@@ -171,7 +171,7 @@ private def rustLifecycle (code : Script String) :=
 
 private def writeRust (script : Script String) : IO Unit := do
   for (name, code) in [("policy",rustPolicy),("visit",rustVisit),("lifecycle",rustLifecycle script)] do
-    IO.FS.writeFile s!".lake/rust/src/{name}.rs" ("// Generated from Plankton's Lean models.\n" ++ code ++ "\n")
+    IO.FS.writeFile s!".lake/libraries/rust/{name}.rs" ("// Generated from Plankton's Lean models.\n" ++ code ++ "\n")
 
 private def elmResolution (n : Nat) :=
   match (cardinality Nat).resolve (List.range n) with
@@ -344,7 +344,9 @@ def main : IO Unit := do
   let rust ← IO.ofExcept (Machine.compile rustBackend.platform.mode rustEffect)
   let elm ← IO.ofExcept (Machine.compile elmBackend.platform.mode elmEffect)
   let registry := elmRegistry elm
+  IO.FS.createDirAll ".lake/libraries/rust"
+  IO.FS.createDirAll ".lake/libraries/elm"
   writeRust rust
-  IO.FS.writeFile ".lake/elm/examples/Runtime.elm" elmRuntime
-  let host ← IO.FS.readFile ".lake/elm/src/Plankton.elm"
-  IO.FS.writeFile ".lake/elm/src/Plankton.elm" (host ++ registry)
+  IO.FS.writeFile ".lake/libraries/elm/Policy.elm" (elmRuntime.replace "module Runtime " "module Plankton.Policy ")
+  let host ← IO.FS.readFile "../targets/elm/registry/Plankton.elm.in"
+  IO.FS.writeFile ".lake/libraries/elm/Plankton.elm" ("-- Generated from targets/elm/registry/Plankton.elm.in and GenerateNative.lean.\n" ++ host ++ registry)

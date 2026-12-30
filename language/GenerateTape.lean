@@ -29,17 +29,18 @@ private def generate (dir : System.FilePath) (target : Target) : IO Unit := do
     | .rust => "rust"
     | .elm => "elm"
   let src := "../targets/" ++ name ++ "/ordered/"
+  let storage := if target == .elm then src else "../libraries/" ++ name ++ "/src/ordered/"
   let (policy,store) := match target with
     | .ts => ("policy.ts","tape.ts")
     | .rust => ("policy.rs","tape.rs")
     | .elm => ("TapePolicy.elm","Tape.elm")
   IO.FS.createDirAll dir
   IO.FS.writeFile (dir / policy) (Tape.source target)
-  IO.FS.writeFile (dir / store) (← IO.FS.readFile (src ++ store))
+  IO.FS.writeFile (dir / store) (← IO.FS.readFile (storage ++ store))
 
   if target != .elm then
     let avl := if target == .ts then "avl.ts" else "avl.rs"
-    IO.FS.writeFile (dir / avl) (← IO.FS.readFile (src ++ avl))
+    IO.FS.writeFile (dir / avl) (← IO.FS.readFile (storage ++ avl))
   else
     IO.FS.writeFile (dir / "Ranked.elm") (← IO.FS.readFile (src ++ "Ranked.elm"))
   let moduleName := match target with
@@ -50,6 +51,10 @@ private def generate (dir : System.FilePath) (target : Target) : IO Unit := do
   IO.FS.writeFile (dir / moduleName) (support ++ Ordered.source target)
 
 def main (args : List String) : IO Unit := do
+  if args == ["--libraries"] then
+    for (name, target) in [("typescript", Target.ts), ("rust", .rust), ("elm", .elm)] do
+      generate (".lake/libraries/" ++ name ++ "/ordered") target
+    return ← Forth.library ".lake/libraries/forth"
   let dir := ".lake/tape/"
   IO.FS.createDirAll dir
   let cases := [(0,[]), (1,[0,0]), (8,[7,0,7,0]), (96,[21,43,44,95,0,95,48,47,0]),

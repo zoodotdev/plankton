@@ -3,20 +3,14 @@ create panels 0 ,
 create sidebar 0 ,
 
 : push-panel { snapshot id rank value -- next }
-  snapshot 0 0 0 0 id panels rank sidebar value input cons splice cons commit ;
-: panel@ ( snapshot -- value ) facets @ panels map@ @ ;
+  snapshot id panels rank sidebar value input insert-first ;
+: panel@ ( snapshot -- value ) panels facet@ @ ;
 
-: demo ( -- )
-  initial 1 Normal 10 push-panel { original }
-  original 2 High 20 push-panel { edited }
-  ." Original: " original panel@ . cr
-  ." Override: " edited panel@ . cr
-  ." Original again: " original panel@ . cr ;
 
 : check-example ( -- )
   initial 1 Normal 10 push-panel { original }
   original 2 High 20 push-panel { edited }
-  edited 0 0 1 0 splice cons commit { restored }
+  edited remove-first { restored }
   edited panel@ 20 <> abort" override failed"
   restored panel@ 10 <> abort" hidden value was lost"
   original panel@ 10 <> abort" earlier snapshot changed"

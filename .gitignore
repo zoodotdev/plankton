@@ -4,3 +4,7 @@ elm-stuff/
 target/
 reports/
 .DS_Store
+
+/libraries/typescript/dist/
+/examples/elm/main.js
+/examples/typescript/dist/

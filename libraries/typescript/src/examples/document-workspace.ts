@@ -10,9 +10,9 @@ import {
   factory,
   service,
   slot,
-} from '../algebra'
-import { createPlugin, plugins } from '../plugins'
-import { Registry } from '../registry'
+} from '../algebra.js'
+import { createPlugin, plugins } from '../plugins.js'
+import { Registry } from '../registry.js'
 
 /** A view can render these descriptions; the document model owns editing. */
 export interface Panel {

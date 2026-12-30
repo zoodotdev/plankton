@@ -27,3 +27,5 @@ pub use registry::{
 pub use service::{ServiceCallError, ServiceHandle};
 pub use signal::{ReadSignal, Signal, Subscription};
 pub use token::{FacetToken, ServiceToken};
+
+pub mod ordered;

@@ -9,7 +9,7 @@ import {
   type Factory,
   service,
   slot,
-} from './algebra'
+} from './algebra.js'
 
 /** A plugin stays installed while its independently owned content is toggled. */
 export interface PluginController {

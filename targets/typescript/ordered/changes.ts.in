@@ -1,4 +1,4 @@
-import { TreeMap } from './avl'
+import { TreeMap } from './avl.js'
 
 export type Entry<T> =
   | { readonly owner: string; readonly captures: readonly string[] }

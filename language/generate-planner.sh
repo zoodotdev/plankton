@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-output=../targets/typescript/registry/src/planner.generated.ts
+output=../libraries/typescript/src/planner.generated.ts
 lake build TypeScriptRuntime
 lake env lean --run GeneratePlanner.lean > .lake/planner.ts
 ../node_modules/.bin/biome format --stdin-file-path="$output" < .lake/planner.ts > .lake/planner.formatted.ts

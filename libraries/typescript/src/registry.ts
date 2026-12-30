@@ -10,14 +10,14 @@ import type {
   Service,
   Signal,
   Factory,
-} from './algebra'
+} from './algebra.js'
 import {
   createScope,
   itemKey,
   optional,
   precedenceRank,
   required,
-} from './algebra'
+} from './algebra.js'
 import {
   acquire,
   assertReadable,
@@ -27,10 +27,10 @@ import {
   publishBatch,
   replaceChildren,
   reconcile,
-} from './lifecycle.generated'
-import { formatPath, type ItemPath } from './path'
-import { DependencyCycleError, plan } from './planner'
-import { ordered } from './policy.generated'
+} from './lifecycle.generated.js'
+import { formatPath, type ItemPath } from './path.js'
+import { DependencyCycleError, plan } from './planner.js'
+import { ordered } from './policy.generated.js'
 
 /** One selected graph occurrence; keys and acquisition origins survive reconfiguration. */
 interface DebugItem {

@@ -897,11 +897,11 @@ sh check.sh
 ## The language and the TypeScript runtime
 
 This directory contains the Lean implementation of the **Plankton language**.
-The sibling [plankton package](../targets/typescript/registry) supplies the TypeScript runtime
+The sibling [plankton package](../libraries/typescript) supplies the TypeScript runtime
 that Zoo Design Studio uses today. The [generated module](generated.ts)
 uses that runtime through [the Preact adapter](preact.ts).
 
-The package uses a [generated policy module](../targets/typescript/registry/src/policy.generated.ts)
+The package uses a [generated policy module](../libraries/typescript/src/policy.generated.ts)
 with no runtime imports. [GeneratePolicy.lean](GeneratePolicy.lean) specializes
 three decisions from the reference models.
 
@@ -932,9 +932,9 @@ edges. The planner records groups as completed so a shared group expands
 once. Only factories and bindings appear in the executable order.
 
 [GeneratePlanner.lean](GeneratePlanner.lean) compiles the same visit decision
-tree and node layouts into the [TypeScript traversal](../targets/typescript/registry/src/planner.generated.ts).
+tree and node layouts into the [TypeScript traversal](../libraries/typescript/src/planner.generated.ts).
 The emitter implements recursion with native Maps and Sets, preserving the
-original objects and structured occurrence paths. The [public facade](../targets/typescript/registry/src/planner.ts)
+original objects and structured occurrence paths. The [public facade](../libraries/typescript/src/planner.ts)
 owns the error class and signature. The registry still resolves dynamically
 acquired children, verifies captured factory identity and manages lifetimes.
 
@@ -964,7 +964,7 @@ package planner with `sh generate-planner.sh`.
 
 [Lifecycle.lean](Lifecycle.lean) describes what happens to each key in the
 published and draft maps. [GenerateLifecycle.lean](GenerateLifecycle.lean)
-specializes those decisions into the [TypeScript runtime](../targets/typescript/registry/src/lifecycle.generated.ts).
+specializes those decisions into the [TypeScript runtime](../libraries/typescript/src/lifecycle.generated.ts).
 
 | Old | Draft | Successful acquisition | Failed acquisition |
 | --- | --- | --- | --- |
@@ -1029,7 +1029,7 @@ to the host implementation.
 [TypeScript](TypeScript.lean) maps type and operation names to the selected
 host module. For [Preact](host.ts), constructors return a resource with `exports` and optional
 `dispose`. The backend delegates acquisition, rollback, publication, reactive
-reads and cleanup to [Plankton](../targets/typescript/registry/README.md). [Mermaid](Diagram.lean)
+reads and cleanup to [Plankton](../libraries/typescript/README.md). [Mermaid](Diagram.lean)
 reads the same graph. Thick arrows capture dependencies, dotted arrows carry
 observations, and plain arrows show installation or contribution.
 
@@ -1114,7 +1114,7 @@ policies before compiling the example and conformance runners.
 
 | Target | Platform | Source | Application host |
 | --- | --- | --- | --- |
-| TypeScript | Preact Signals | [Plankton](../targets/typescript/registry) | [host.ts](host.ts) and [demo.ts](demo.ts) |
+| TypeScript | Preact Signals | [Plankton](../libraries/typescript) | [host.ts](host.ts) and [demo.ts](demo.ts) |
 | TypeScript | Tiny Pulse | [Standalone runtime and adapter](tiny/platform.ts) | [Host](tiny/host.ts) and [demo](tiny/demo.ts) |
 | TypeScript | Tracked resources | [Signals Core and local owners](tracked/platform.ts) | [Host](host.ts) and [demo](tracked/demo.ts) |
 | TypeScript | Sampled resources | [Local owners](sampled/platform.ts) | [Host](sampled/host.ts) and [demo](sampled/demo.ts) |
@@ -1123,7 +1123,7 @@ policies before compiling the example and conformance runners.
 | TypeScript | Scoped refresh | [Version scope](refresh/platform.ts) | [Host](refresh/host.ts) and [demo](refresh/demo.ts) |
 | Rust | Rust Scoped | [Session generator](NativeScopes.lean) | [native-scoped.rs](conformance/native-scoped.rs) |
 | Elm | Elm Scoped | [Session generator](NativeScopes.lean) | [Host.elm](platforms/Host.elm) and [ScopedWorkspace.elm](platforms/ScopedWorkspace.elm) |
-| Rust | Rust Signals | [Rust registry](../targets/rust/registry) | [workspace.rs](platforms/workspace.rs) |
+| Rust | Rust Signals | [Rust registry](../libraries/rust) | [workspace.rs](platforms/workspace.rs) |
 | Elm | Elm Snapshots | [Elm registry](../targets/elm/registry) | [Host.elm](platforms/Host.elm), generated Runtime.elm and [DocumentWorkspace.elm](platforms/DocumentWorkspace.elm) |
 
 ```sh
@@ -1927,7 +1927,7 @@ or silence during removal must account for those differences.
 ### Generating the Rust and Elm runtimes
 
 Run `sh generate-native.sh` to materialize both packages without running tests.
-It copies the [Rust](../targets/rust/registry) and [Elm](../targets/elm/registry)
+It copies the [Rust](../libraries/rust) and [Elm](../targets/elm/registry)
 hosts into `.lake` and runs [GenerateNative.lean](GenerateNative.lean).
 Edit those sources or the shared definitions here. Regeneration replaces
 both working copies under `.lake`.

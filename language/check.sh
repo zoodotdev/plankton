@@ -3,9 +3,7 @@ set -eu
 cd "$(dirname "$0")"
 bin=../node_modules/.bin
 lake build
-sh generate-policy.sh --check
-sh generate-planner.sh --check
-sh generate-lifecycle.sh --check
+sh generate-libraries.sh --check
 sh generate-typescript.sh --check
 lake env lean --run GeneratePrelude.lean
 "$bin/tsc" -p tsconfig.prelude.json

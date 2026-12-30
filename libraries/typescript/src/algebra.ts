@@ -1,6 +1,6 @@
 import { computed, type ReadonlySignal, signal } from '@preact/signals-core'
-import { acceptKey, ranks, resolveProviders } from './policy.generated'
-import { protect } from './protection'
+import { acceptKey, ranks, resolveProviders } from './policy.generated.js'
+import { protect } from './protection.js'
 
 /** A readonly observation; Preact tracks reads of its `.value`. */
 export type Signal<T> = ReadonlySignal<T>

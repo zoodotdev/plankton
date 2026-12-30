@@ -76,11 +76,14 @@ private def batch : Batch Nat → String
   | .ok edits => chain (edits.map fun (e : Splice (Entry Nat)) =>
     s!"{e.offset} {e.remove} " ++ chain (e.insert.map entry) ++ " splice")
 
-def generate (dir : System.FilePath) (cases : List (Nat × List Nat)) : IO Unit := do
+def library (dir : System.FilePath) : IO Unit := do
   IO.FS.createDirAll dir
   IO.FS.writeFile (dir / "policy.fs") policy
   IO.FS.writeFile (dir / "commit.fs") (": commit { old batch -- snapshot }\n  " ++
     transaction backend "old" "batch" ++ " ;\n")
+
+def generate (dir : System.FilePath) (cases : List (Nat × List Nat)) : IO Unit := do
+  library dir
   let adaptive := cases.map fun (n,is) => toString n ++ " " ++ chain (is.map toString) ++ " adaptive-case\n"
   let ordered := Cases.log.map fun b => batch b ++ " save-batch\n"
   IO.FS.writeFile (dir / "cases.fs") (String.join adaptive ++ String.join ordered ++
