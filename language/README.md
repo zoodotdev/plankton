@@ -1118,6 +1118,26 @@ A failed draft with contradictory edges still unwinds in reverse
 acquisition order to protect captures. Elm preserves its existing
 dependency ordering without imposing managed child ownership.
 
+Rust and TypeScript cache the roots surrounding one replaceable factory.
+The first eligible edit indexes the registry. Subsequent edits revisit the
+owner and its entire branch, including retained children. Surrounding
+factories keep their resources and inspection rows. Reading the complete
+factory list can still take linear time. Treat factory declarations as
+immutable throughout registration.
+
+The owner must be a direct unkeyed root without declared dependencies.
+Surrounding roots must be distinct unkeyed leaves. They can depend on
+earlier surrounding factories. A different owner or unsupported layout
+can require a full scan. If the branch reaches a surrounding factory,
+the runtime rejoins the draft in root order before publishing it.
+
+[Acquisition.lean](Acquisition.lean) proves that a successful traversal of
+a closed middle region between two prepared sequences gives exactly the
+full planner's completion list with sufficient fuel. The preload lemma
+also preserves errors inside the region. These results concern the resolved
+graph. Native eligibility checks, dynamic adoption and effectful callbacks
+are covered by differential tests and remain outside the proof.
+
 TypeScript and Rust now share unchanged cleanup order across publications.
 [PersistentCleanup.lean](PersistentCleanup.lean) models an edit as two
 unchanged ends and a replaced middle. Each page contains at most 64 keys

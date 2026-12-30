@@ -119,6 +119,9 @@ private def rustLifecycle (code : Script String) :=
   }
   // Keys only. Reused pages cannot keep old instances or hooks alive.
   type CleanupPages = Vec<Rc<[FactoryKey]>>;
+  fn pages(keys:impl Iterator<Item=FactoryKey>)->CleanupPages {
+    keys.collect::<Vec<_>>().chunks(" ++ toString PersistentCleanup.width ++ ").map(Rc::<[FactoryKey]>::from).collect()
+  }
   struct CleanupEdit {
     pages: CleanupPages,
     removed: std::ops::Range<usize>,
@@ -197,7 +200,7 @@ private def rustLifecycle (code : Script String) :=
     }
   }
   impl Registry {
-    fn settle_draft(&mut self, roots: Vec<Extension>, draft: Draft, result: Result<(CleanupEdit,Snapshot),RegistryError>) -> Settlement {
+    fn settle_draft(&mut self, roots: Rc<[Extension]>, draft: Draft, result: Result<(CleanupEdit,Snapshot),RegistryError>) -> Settlement {
       let (disposal,snapshot) = match result {
         Ok(pair) => pair,
         Err(cause) => {
@@ -215,8 +218,13 @@ private def rustLifecycle (code : Script String) :=
       let added = draft.order[disposal.inserted].iter().filter(|&key| " ++ filterBy .start "self.mounted.contains_key(key)" ++ ")
           .map(|key| draft.mounted[key].instance.clone()).collect();
       self.roots = roots;
+      if self.frame.is_some(){
+        for page in &self.disposal {for key in page.iter(){self.mounted.remove(key);}}
+        self.mounted.extend(draft.mounted);
+      }else{
+        self.mounted = draft.mounted;
+      }
       self.disposal = disposal.pages;
-      self.mounted = draft.mounted;
       " ++ code.publish ++ "
       Settlement::Commit {removed,added}
     }

@@ -196,7 +196,7 @@ type Failure = {error: unknown, message: string}
 type Release<T> = (instances: readonly T[], failure?: Failure) => Promise<void>
 
 // Keep the phase transition in the same turn as completion of release.
-export async function reconcile<T extends Owner>(old: ReadonlyMap<Key,T>, next: ReadonlyMap<Key,T>, host: {
+export async function reconcile<T extends Owner>(old: {has(key: Key):boolean}, next: ReadonlyMap<Key,T>, host: {
   retirements(): T[]
   starts(): Iterable<readonly [Key,T]>
   begin(): void

@@ -74,6 +74,103 @@ interface Mounted {
   stop?: Instance['dispose']
 }
 
+/** A replaceable subgraph surrounded by stable roots in dependency order.
+ * Inspection snapshots capture immutable rows independently of the instances. */
+interface Frame {
+  owner: Factory
+  index: number
+  outside: ReadonlyMap<Key, Mounted>
+  left: readonly DebugItem[]
+  right: readonly DebugItem[]
+}
+
+function focus(
+  roots: readonly Extension[],
+  mounted: ReadonlyMap<Key, Mounted>,
+  owner: Factory
+): Frame | undefined {
+  const index = roots.indexOf(owner)
+  if (index < 0 || roots.length < 2) {
+    return
+  }
+  const outside = new Map<Key, Mounted>()
+  const left: DebugItem[] = [],
+    right: DebugItem[] = []
+  for (const [i, item] of roots.entries()) {
+    if (!('create' in item) || item.key !== undefined) {
+      return
+    }
+    if (i === index) {
+      if (item.dependencies && Object.keys(item.dependencies).length) {
+        return
+      }
+      continue
+    }
+    const entry = mounted.get(item)
+    if (
+      !entry ||
+      item === owner ||
+      outside.has(item) ||
+      entry.children.length
+    ) {
+      return
+    }
+    // A sibling may consume any earlier sibling except the edited owner.
+    const deps = Object.entries(item.dependencies ?? {})
+    if (
+      deps.length !== entry.dependencies.size ||
+      deps.some(
+        ([name, dep]) =>
+          !outside.has(dep) || entry.dependencies.get(name)?.definition !== dep
+      )
+    ) {
+      return
+    }
+    outside.set(item, entry)
+    const rows = i < index ? left : right
+    rows.push({ kind: 'factory', key: item, origin: entry.origin })
+  }
+  // An earlier adoption can have changed the full cleanup order.
+  for (const entry of mounted.values()) {
+    if (outside.has(entry.key)) {
+      continue
+    }
+    for (const dependency of entry.dependencies.values()) {
+      if (outside.has(dependency.key)) {
+        return
+      }
+    }
+    for (const child of entry.children) {
+      if (
+        !('install' in child) &&
+        (!('create' in child) || outside.has(itemKey(child)))
+      ) {
+        return
+      }
+    }
+  }
+  return { owner, index, left, right, outside }
+}
+
+// Roots win selection before constructors reveal children. Preserve those
+// winners without copying the surrounding table into each draft.
+class Selection extends Map<Key, Extension> {
+  outside?: ReadonlyMap<Key, Mounted>
+  override get(key: Key) {
+    return super.get(key) ?? this.outside?.get(key)?.definition
+  }
+}
+
+function inventory(rows: DebugItem[], frame?: Frame) {
+  let view: readonly DebugItem[] | undefined
+  const left = frame?.left,
+    right = frame?.right
+  return () => {
+    view ??= Object.freeze(left && right ? left.concat(rows, right) : rows)
+    return view
+  }
+}
+
 /** Synchronous acquisition, atomic publication, and awaitable resource release. */
 export class Registry implements ScopeHost {
   private roots: readonly Extension[] = []
@@ -83,7 +180,8 @@ export class Registry implements ScopeHost {
   private phase: 'idle' | 'acquiring' | 'settling' | 'disposed' = 'idle'
   private combining = 0
   private shutdown?: Promise<void>
-  private readonly graph = signal<readonly DebugItem[]>([])
+  private frame?: Frame
+  private readonly graph = signal(inventory([]))
 
   observe<I, O>(facet: Facet<I, O>): Signal<O> {
     return observe(
@@ -106,9 +204,9 @@ export class Registry implements ScopeHost {
   }
 
   inspect(): RegistryInspection {
-    const items = this.graph.value
+    const items = this.graph.value()
     return {
-      factories: this.mounted.size,
+      factories: this.mounted.size + (this.frame?.outside.size ?? 0),
       bindings: items.filter((item) => item.kind === 'binding').length,
       facets: this.clears.size,
       items,
@@ -175,13 +273,48 @@ export class Registry implements ScopeHost {
     const writes = new Map<() => void, () => void>()
     const registrations: { precedence: number; install: () => void }[] = []
     const debugItems: DebugItem[] = []
-    const previous = this.disposal
-    const old = this.mounted
+    let previous = this.disposal
+    let old = this.mounted
+    let frame = this.frame
+    const wasMounted = {
+      has: (key: Key) => old.has(key) || !!frame?.outside.has(key),
+    }
+    const expand = (base: Map<Key, Mounted>, outer: Frame) => {
+      const all = new Map<Key, Mounted>()
+      for (const row of outer.left) {
+        const m = outer.outside.get(row.key)
+        if (m) {
+          all.set(row.key, m)
+        }
+      }
+      for (const [k, m] of base) {
+        all.set(k, m)
+      }
+      for (const row of outer.right) {
+        const m = outer.outside.get(row.key)
+        if (m) {
+          all.set(row.key, m)
+        }
+      }
+      return all
+    }
+    const restore = (outer: Frame) => {
+      old = expand(old, outer)
+      previous = splicePlan(
+        [],
+        [
+          ...outer.left.map((r) => r.key),
+          ...previous.flat(),
+          ...outer.right.map((r) => r.key),
+        ]
+      ).pages
+      frame = undefined
+    }
     const registration: Key[] = []
     let aligned = true
     let edit: ReturnType<typeof splicePlan>
     const seen = new Set<Key>()
-    const selected = new Map<Key, Extension>()
+    const selected = new Selection()
     const active = new Map<Key, ItemPath>()
 
     const visit = (
@@ -199,7 +332,9 @@ export class Registry implements ScopeHost {
         const [root, ...steps] = entry.path
         const path: ItemPath = parent
           ? [...parent, ['items', root], ...steps]
-          : entry.path
+          : frame
+            ? [frame.index, ...steps]
+            : entry.path
         const item = entry.item
         const key = itemKey(item)
         const firstPath = active.get(key)
@@ -255,7 +390,7 @@ export class Registry implements ScopeHost {
           dependencies.set(name, acquired)
         }
         const acquired = acquire<Mounted>(
-          this.mounted.get(key),
+          old.get(key) ?? frame?.outside.get(key),
           dependencies,
           () => {
             const origin = originFor(key, path)
@@ -309,7 +444,7 @@ export class Registry implements ScopeHost {
       }
     }
 
-    return reconcile(old, next, {
+    return reconcile(wasMounted, next, {
       retirements: () => changedOwners(previous, old, edit),
       starts() {
         if (!aligned || edit.end - edit.start === next.size) {
@@ -332,13 +467,47 @@ export class Registry implements ScopeHost {
         if (this.phase !== 'idle') {
           throw new Error('A reconciliation is already in progress')
         }
-        if (replacement && !this.mounted.has(itemKey(replacement.factory))) {
+        if (replacement && !wasMounted.has(itemKey(replacement.factory))) {
           throw new Error('Cannot replace an unmounted Factory')
         }
         this.phase = 'acquiring'
       },
       prepare: () => {
-        visit(roots)
+        if (frame && frame.owner !== replacement?.factory) {
+          restore(frame)
+        }
+        if (!frame && replacement) {
+          frame = focus(roots, old, replacement.factory)
+          if (frame) {
+            const outer = frame.outside
+            old = new Map([...old].filter(([key]) => !outer.has(key)))
+            previous = splicePlan(
+              [],
+              previous.flat().filter((key) => !outer.has(key))
+            ).pages
+          }
+        }
+        selected.outside = frame?.outside
+        visit(frame ? [frame.owner] : roots)
+        if (frame && registration.some((key) => frame?.outside.has(key))) {
+          // A new edge crosses the cut. Merge once without replaying create.
+          const all = expand(next, frame)
+          const prefix = new Set(frame.left.map((r) => r.key))
+          const rows = frame.left.concat(
+            debugItems.filter((r) => !prefix.has(r.key)),
+            frame.right.filter((r) => !next.has(r.key))
+          )
+          debugItems.length = 0
+          for (const row of rows) {
+            debugItems.push(row)
+          }
+          next.clear()
+          for (const [k, v] of all) {
+            next.set(k, v)
+          }
+          restore(frame)
+          aligned = false
+        }
         edit = splicePlan(
           previous,
           aligned
@@ -356,12 +525,13 @@ export class Registry implements ScopeHost {
       },
       publish: () => {
         this.roots = roots
+        this.frame = frame
         this.mounted = next
         this.disposal = edit.pages
         const previous = this.clears
         this.clears = new Set(writes.keys())
         publishBatch(previous, writes, () => {
-          this.graph.value = Object.freeze(debugItems)
+          this.graph.value = inventory(debugItems, frame)
         })
       },
       release,

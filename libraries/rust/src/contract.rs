@@ -1,6 +1,6 @@
 use std::{
     any::{Any, TypeId, type_name},
-    cell::Cell,
+    cell::{Cell, OnceCell},
     collections::{BTreeSet, HashMap, HashSet},
     fmt,
     marker::PhantomData,
@@ -393,6 +393,8 @@ pub(crate) struct SignalDependents {
 #[derive(Default)]
 pub struct Snapshot {
     pub(crate) inspection: RegistryInspection,
+    pub(crate) inspection_sides: Option<(Rc<[crate::InspectedItem]>, Rc<[crate::InspectedItem]>)>,
+    expanded: OnceCell<RegistryInspection>,
     facets: HashMap<FacetId, Box<dyn Any>>,
     effective: HashMap<FacetId, EffectiveBindings>,
     // Edges run from inputs to the Facets they can invalidate.
@@ -403,7 +405,18 @@ pub struct Snapshot {
 impl Snapshot {
     /// Inspect the graph captured by this snapshot without evaluating sources.
     pub fn inspect(&self) -> &RegistryInspection {
-        &self.inspection
+        let Some((left, right)) = &self.inspection_sides else {
+            return &self.inspection;
+        };
+        self.expanded.get_or_init(|| RegistryInspection {
+            items: left
+                .iter()
+                .chain(self.inspection.items.iter())
+                .chain(right.iter())
+                .cloned()
+                .collect(),
+            ..self.inspection.clone()
+        })
     }
 
     pub(crate) fn facet_count(&self) -> usize {

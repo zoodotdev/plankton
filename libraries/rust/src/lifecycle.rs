@@ -38,6 +38,12 @@ fn cleanup_order(
 }
 // Keys only. Reused pages cannot keep old instances or hooks alive.
 type CleanupPages = Vec<Rc<[FactoryKey]>>;
+fn pages(keys: impl Iterator<Item = FactoryKey>) -> CleanupPages {
+    keys.collect::<Vec<_>>()
+        .chunks(64)
+        .map(Rc::<[FactoryKey]>::from)
+        .collect()
+}
 struct CleanupEdit {
     pages: CleanupPages,
     removed: std::ops::Range<usize>,
@@ -148,7 +154,7 @@ impl Draft {
 impl Registry {
     fn settle_draft(
         &mut self,
-        roots: Vec<Extension>,
+        roots: Rc<[Extension]>,
         draft: Draft,
         result: Result<(CleanupEdit, Snapshot), RegistryError>,
     ) -> Settlement {
@@ -180,8 +186,17 @@ impl Registry {
             .map(|key| draft.mounted[key].instance.clone())
             .collect();
         self.roots = roots;
+        if self.frame.is_some() {
+            for page in &self.disposal {
+                for key in page.iter() {
+                    self.mounted.remove(key);
+                }
+            }
+            self.mounted.extend(draft.mounted);
+        } else {
+            self.mounted = draft.mounted;
+        }
         self.disposal = disposal.pages;
-        self.mounted = draft.mounted;
         self.published.publish(snapshot);
         Settlement::Commit { removed, added }
     }

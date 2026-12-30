@@ -173,3 +173,73 @@ fn replacement_across_cleanup_pages_keeps_unchanged_resources_live() {
         assert_eq!(&events.borrow()[123..128], [-67, -66, -202, -201, -61]);
     });
 }
+
+#[test]
+fn branch_versions_preserve_inspection_and_match_full_acquisition_after_adoption() {
+    async fn run(full: bool) -> (Vec<plankton_rust::RegistryInspection>, Vec<&'static str>) {
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let leaf = |name| {
+            let events = events.clone();
+            Factory::new(Dependencies::none(), move |(), _| {
+                let events = events.clone();
+                Ok(Instance::new(()).on_dispose(move || {
+                    events.borrow_mut().push(name);
+                    Ok(())
+                }))
+            })
+        };
+        let left = leaf("left");
+        let right = leaf("right");
+        let shared = leaf("shared");
+        let board = || Factory::new(shared.dependency("grid"), |_, _| Ok(Instance::new(())));
+        let (a, b) = (board(), board());
+        let root = slot(vec![]);
+        let subscriber = Factory::new(left.dependency("left"), |_, _| Ok(Instance::new(())));
+        let mut roots = vec![
+            left.clone().into(),
+            root.clone().into(),
+            right.clone().into(),
+            subscriber.into(),
+        ];
+        if full {
+            roots.push(Vec::<plankton_rust::Extension>::new().into());
+        }
+        let mut app = Registry::new();
+        app.configure(roots).await.unwrap();
+        app.replace(&root, vec![a.into(), b.clone().into()])
+            .await
+            .unwrap();
+        let saved = app.snapshot();
+        app.replace(&root, vec![b.into()]).await.unwrap();
+        let mut frames = vec![app.inspect()];
+        let bad = Factory::new(Dependencies::none(), |(), _| -> Result<Instance<()>, _> {
+            Err("failed".into())
+        });
+        assert!(
+            app.replace(&root, vec![leaf("provisional").into(), bad.into()])
+                .await
+                .is_err()
+        );
+        assert_eq!(frames[0], app.inspect());
+        let children = vec![right.into(), left.clone().into()];
+        let trace = events.clone();
+        let cross = Factory::new(Dependencies::none(), move |(), _| {
+            trace.borrow_mut().push("create cross");
+            Ok(Instance::new(()).with_children(children.clone()))
+        });
+        app.replace(&root, vec![cross.into()]).await.unwrap();
+        frames.push(app.inspect());
+        app.replace(&root, vec![]).await.unwrap();
+        app.replace(&left, vec![leaf("new").into()]).await.unwrap();
+        frames.push(app.inspect());
+        app.dispose().await.unwrap();
+        frames.push(saved.inspect().clone());
+        assert_eq!(saved.inspect().factories, 7);
+        (frames, events.borrow().clone())
+    }
+    futures_lite::future::block_on(async {
+        let local = run(false).await;
+        assert_eq!(local.1.iter().filter(|e| **e == "create cross").count(), 1);
+        assert_eq!(local, run(true).await);
+    });
+}

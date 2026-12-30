@@ -519,7 +519,8 @@ type PendingSettlement = Pin<Box<dyn Future<Output = Result<(), RegistryError>>>
 #[derive(Default)]
 pub struct Registry {
     published: Rc<Published>,
-    roots: Vec<Extension>,
+    roots: Rc<[Extension]>,
+    frame: Option<Frame>,
     mounted: HashMap<FactoryKey, Mounted>,
     disposal: CleanupPages,
     disposed: bool,
@@ -605,7 +606,7 @@ impl Registry {
         if self.disposed {
             return Err(RegistryError::Disposed);
         }
-        self.begin_reconciliation(roots, None);
+        self.begin_reconciliation(roots.into(), None);
         self.finish_pending().await
     }
 
@@ -692,7 +693,7 @@ impl Registry {
         if self.disposed {
             return Ok(());
         }
-        self.begin_reconciliation(Vec::new(), None);
+        self.begin_reconciliation(Rc::from([]), None);
         self.disposed = true;
         self.finish_pending().await
     }
@@ -725,7 +726,7 @@ impl Registry {
 
     fn begin_reconciliation(
         &mut self,
-        roots: Vec<Extension>,
+        roots: Rc<[Extension]>,
         replacement: Option<(FactoryKey, Vec<Extension>)>,
     ) {
         let pause = NotificationPause::begin(self.published.clone());
@@ -739,24 +740,221 @@ impl Registry {
 
     fn stage_reconciliation(
         &mut self,
-        roots: Vec<Extension>,
+        roots: Rc<[Extension]>,
         replacement: Option<(FactoryKey, Vec<Extension>)>,
     ) -> Settlement {
-        let acquisition = ActiveFlag::begin(&self.published.acquiring);
+        let target = replacement.as_ref().map(|(k, _)| k);
+        if self
+            .frame
+            .as_ref()
+            .is_some_and(|f| Some(&f.owner) != target)
+        {
+            self.restore_order();
+        }
+        if self.frame.is_none()
+            && let Some(key) = target
+            && let Some(frame) = Frame::isolate(self, key)
+        {
+            self.disposal = pages(
+                self.disposal
+                    .iter()
+                    .flat_map(|p| p.iter())
+                    .filter(|k| !frame.outside.contains(*k))
+                    .cloned(),
+            );
+            self.frame = Some(frame);
+        }
+        let published = self.published.clone();
+        let acquisition = ActiveFlag::begin(&published.acquiring);
         let mut draft = Draft {
             replacement,
             ..Draft::default()
         };
-        let result = draft
-            .acquire(&roots, None, None, self)
+        let result = if let Some(frame) = &self.frame {
+            let ExtensionKind::Factory(root) = &roots[frame.index].0 else {
+                unreachable!()
+            };
+            draft.selected.insert(frame.owner.clone(), root.clone());
+            draft.mount(
+                root.clone(),
+                ItemPath {
+                    root: frame.index,
+                    steps: Vec::new(),
+                },
+                self,
+            )
+        } else {
+            draft.acquire(&roots, None, None, self)
+        };
+        if result.is_ok()
+            && let Some(f) = &self.frame
+            && draft.order.iter().any(|k| f.outside.contains(k))
+        {
+            f.expand(self, &mut draft);
+            self.restore_order();
+        }
+        let result = result
             .and_then(|()| draft.cleanup_edit(&self.disposal))
             .and_then(|order| {
-                let snapshot = draft.snapshot();
+                let mut snapshot = draft.snapshot();
+                if let Some(frame) = &self.frame {
+                    snapshot.inspection.factories += frame.outside.len();
+                    snapshot.inspection_sides = Some((frame.left.clone(), frame.right.clone()));
+                }
                 snapshot.validate_facet_dependencies()?;
                 Ok((order, snapshot))
             });
         drop(acquisition);
         self.settle_draft(roots, draft, result)
+    }
+}
+
+/// A cut around the mutable root. The full mounted table remains available
+/// for scopes, dependency lookup and rollback. Only the center is redrafted.
+struct Frame {
+    owner: FactoryKey,
+    index: usize,
+    outside: HashSet<FactoryKey>,
+    left: Rc<[InspectedItem]>,
+    right: Rc<[InspectedItem]>,
+}
+
+impl Frame {
+    fn isolate(registry: &Registry, owner: &FactoryKey) -> Option<Self> {
+        if registry.roots.len() < 2 {
+            return None;
+        }
+        let mut outside = HashSet::new();
+        let mut center = None;
+        let mut left = Vec::new();
+        let mut right = Vec::new();
+        for (i, root) in registry.roots.iter().enumerate() {
+            let ExtensionKind::Factory(f) = &root.0 else {
+                return None;
+            };
+            if f.0.key.is_some() {
+                return None;
+            }
+            let k = f.key();
+            if k == *owner {
+                if !f.0.edges.is_empty() || center.replace(i).is_some() {
+                    return None;
+                }
+                continue;
+            }
+            let m = registry.mounted.get(&k)?;
+            if !m.children.is_empty()
+                || f.0
+                    .edges
+                    .iter()
+                    .any(|edge| !outside.contains(&edge.item.key()))
+                || !outside.insert(k)
+            {
+                return None;
+            }
+            let rows = if center.is_some() {
+                &mut right
+            } else {
+                &mut left
+            };
+            rows.push(InspectedItem {
+                kind: ItemKind::factory(f),
+                path: ItemPath {
+                    root: i,
+                    steps: Vec::new(),
+                },
+                origin: m.instance.origin.clone(),
+            });
+        }
+        let index = center?;
+        for (key, m) in &registry.mounted {
+            if outside.contains(key) {
+                continue;
+            }
+            if m.instance
+                .dependencies
+                .iter()
+                .any(|d| outside.contains(&d.definition.key()))
+                || m.children.iter().any(|child| match &child.0 {
+                    ExtensionKind::Factory(f) => outside.contains(&f.key()),
+                    ExtensionKind::Binding(_) => false,
+                    ExtensionKind::Group(_) => true,
+                })
+            {
+                return None;
+            }
+        }
+        Some(Self {
+            owner: owner.clone(),
+            index,
+            outside,
+            left: left.into(),
+            right: right.into(),
+        })
+    }
+
+    // A new edge crossed the cut. Restore first-occurrence paths and
+    // registration order without running any constructor a second time.
+    fn expand(&self, registry: &Registry, draft: &mut Draft) {
+        let mut order = Vec::new();
+        let mut items = self.left.to_vec();
+        for root in &registry.roots[..self.index] {
+            let key = leaf_key(root);
+            draft
+                .mounted
+                .insert(key.clone(), registry.mounted[&key].clone());
+            order.push(key);
+        }
+        let prefix: HashSet<_> = order.iter().cloned().collect();
+        let mut keys = draft.order.drain(..);
+        for item in draft.items.drain(..) {
+            if matches!(item.kind, ItemKind::Factory { .. }) {
+                let key = keys.next().expect("one key per inspected factory");
+                if prefix.contains(&key) {
+                    continue;
+                }
+                order.push(key);
+            }
+            items.push(item);
+        }
+        drop(keys);
+        for (root, row) in registry.roots[self.index + 1..]
+            .iter()
+            .zip(self.right.iter())
+        {
+            let key = leaf_key(root);
+            if draft.mounted.contains_key(&key) {
+                continue;
+            }
+            draft
+                .mounted
+                .insert(key.clone(), registry.mounted[&key].clone());
+            order.push(key);
+            items.push(row.clone());
+        }
+        draft.order = order;
+        draft.items = items;
+        draft.needs_repair = true;
+    }
+}
+
+fn leaf_key(root: &Extension) -> FactoryKey {
+    let ExtensionKind::Factory(f) = &root.0 else {
+        unreachable!()
+    };
+    f.key()
+}
+
+impl Registry {
+    fn restore_order(&mut self) {
+        let frame = self.frame.take().expect("active frame");
+        self.disposal = pages(
+            self.roots[..frame.index]
+                .iter()
+                .map(leaf_key)
+                .chain(self.disposal.iter().flat_map(|p| p.iter().cloned()))
+                .chain(self.roots[frame.index + 1..].iter().map(leaf_key)),
+        );
     }
 }
 
