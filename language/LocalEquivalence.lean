@@ -1,5 +1,5 @@
 import Local
-import Change
+import Incremental
 
 namespace Plankton.Local
 open Laws Independence
@@ -301,6 +301,62 @@ theorem simulate_exact (log : List (Batch α)) :
       visible (Change.replay Change.empty old) = observe (replay empty log) := by
   obtain ⟨old,len,r⟩ := initial.simulate_log log
   exact ⟨old,len,r.observe.symm⟩
+
+/-- An implementation may enumerate facet names in any order, or keep
+an empty bucket after deletion. Neither affects future local commands. -/
+structure Equivalent (a b : State α) : Prop where
+  revision : a.revision = b.revision
+  birth : a.birth = b.birth
+  owners : a.value.layout.owners = b.value.layout.owners
+  buckets : ∀ k, a.value.layout.get k = b.value.layout.get k
+
+variable {x y : State α}
+
+theorem Equivalent.observe (e : Equivalent x y) : Local.observe x = Local.observe y := by
+  obtain ⟨xs,h⟩ := realize x.value.layout
+  have g : Matches y.value.layout xs :=
+    ⟨e.owners.symm.trans h.owners, fun k => (e.buckets k).symm.trans (h.buckets k)⟩
+  have ok := h.valid.mp x.value.unique
+  refine Prod.ext e.revision (Prod.ext ?_ (Prod.ext ?_ e.birth))
+  · exact funext fun i => (h.binding ok i).trans (g.binding ok i).symm
+  · exact funext fun k => (h.read k).trans (g.read k).symm
+
+theorem Equivalent.step (e : Equivalent x y) (b : Batch α) :
+    Equivalent (Local.step x b) (Local.step y b) := by
+  cases b with
+  | error => exact e
+  | ok p =>
+    let a := prepare x.value.layout p
+    let c := prepare y.value.layout p
+    have same : ∀ k, a.get k = c.get k := by
+      intro k
+      simp only [a,c,prepare_get,e.buckets]
+    have graphEq : a.owners = c.owners := by simp [a,c,prepare,e.owners]
+    obtain ⟨xs,h⟩ := realize a
+    have g : Matches c xs :=
+      ⟨graphEq.symm.trans h.owners, fun k => (same k).symm.trans (h.buckets k)⟩
+    have ok := h.valid.trans g.valid.symm
+    change Equivalent (publish x a) (publish y c)
+    unfold publish
+    by_cases good : a.handles.Nodup
+    · rw [dite_eq_left good,dite_eq_left (ok.mp good)]
+      exact ⟨congrArg (· + 1) e.revision, by simp [e.birth,graphEq,e.revision], graphEq, same⟩
+    · rw [dite_eq_right good,dite_eq_right (mt ok.mpr good)]
+      exact e
+
+theorem Equivalent.future (e : Equivalent x y) (log : List (Batch α)) :
+    Local.observe (replay x log) = Local.observe (replay y log) := by
+  induction log generalizing x y with
+  | nil => exact e.observe
+  | cons b bs ih => exact ih (e.step b)
+
+/-- Connect the new observations directly to the existing cache theorem. -/
+theorem incremental_exact (log : List (Change.Batch α)) :
+    let c := Incremental.interpret Incremental.init log
+    observe (replay empty (compile Change.empty log)) =
+      (c.revision, binding (Change.current c.tape), c.read, c.birth) := by
+  rw [replay_exact]
+  exact (congrArg (fun z => (z.1.1, z.2)) (Incremental.replay_exact log)).symm
 
 /-- No uniform command on local states implements deletion by global
 offset. Even two rows on different facets suffice to distinguish it. -/
