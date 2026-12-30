@@ -350,6 +350,65 @@ any differences in test asset loading. The compiled module remains
 available for the renderer lifetime. These samples cannot isolate its
 native code size or predict absolute packaged Studio memory use.
 
+## Recovering unchanged consumers
+
+Studio `d561a0ff3b` reads up to four files ahead during a provider update.
+Each consumer still goes through the account storage reader, including its
+size bound, SHA-256 check against the saved reference and strict UTF-8
+decoder. An exact text match with that consumer's previously running
+source lets Studio reapply its compiler output. The draft holds references
+to the existing source objects. There is no persistent cache or timestamp
+heuristic. VM isolation, dependency order and permission checks still apply.
+
+The verification point is the read. A missing or altered file at that
+point fails the whole draft. A later edit can only be detected by a
+subsequent read. The filesystem offers no atomic multi-file snapshot.
+The benchmark updates one provider after 4, 8, 16 and 32 installs. At
+32 plugins the profiler checked 31 reads, zero dependent compilations,
+32 fresh VM memories and two registry replacements on every update.
+The baseline performed 31 dependent compilations.
+
+Five worker pairs per storage mode alternated execution order against
+Studio `55cfc8d159`. Both used the same optimized Plankton build.
+Median recovery times in milliseconds follow.
+
+| Plugins | Local files before | Local files after | In memory before | In memory after |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 28.07 | 30.08 | 16.52 | 13.05 |
+| 8 | 32.12 | 19.40 | 19.62 | 14.68 |
+| 16 | 58.66 | 38.26 | 38.96 | 28.91 |
+| 32 | 101.31 | 74.76 | 73.46 | 49.30 |
+
+For 32 plugins on local files the time with one or more snapshot reads
+outstanding outside VM startup fell from 35.98 to 28.50 ms. This includes
+verification, scheduling and any other work during that interval. The
+compiler phase fell from 14.05 ms to zero. The total update ranges were
+97.27–132.02 and 72.13–82.71 ms. Four-plugin local updates had a 2.01 ms
+higher median with overlapping ranges. These small sources and warm files
+do not establish a speedup for every workload.
+
+### Memory during recovery
+
+Median worker MiB at 32 plugins. The live and released measurements use
+the same forced collection procedure as the engine comparison above.
+
+| Metric | Local files before | Local files after | In memory before | In memory after |
+| --- | ---: | ---: | ---: | ---: |
+| Peak resident size | 327.97 | 330.88 | 322.00 | 322.77 |
+| Live JS heap | 133.94 | 133.91 | 132.82 | 132.78 |
+| Live external memory | 24.91 | 24.91 | 24.92 | 24.92 |
+| JS heap after disposal | 129.84 | 129.81 | 128.72 | 128.70 |
+
+Concurrent reads can temporarily hold more bytes. The process peak also
+includes startup and the rest of Studio. These measurements cannot isolate
+peak allocation by the draft or predict memory for maximum-size sources.
+
+To reproduce, use the recovery profile below on each Studio revision with
+`REUSE_ENGINE=0 REUSE_SOURCE=0`. Set `DISK=1` for local files and
+`DISK=0` for in-memory storage. Set `RECOVERY_PREFETCH=1` only for the
+new revision. That flag changes the expected compiler count in the profiler.
+Studio selects its own recovery behavior.
+
 ## Method
 
 The [fixture](../tools/studio-snapshots/scenario.ts) loads the bundled
@@ -421,6 +480,7 @@ plugins. Leave the other flags unset unless shown.
 
 Keep a separate log per worker and group by mode. Run
 `python3 "$PLANKTON/tools/studio-snapshots/profile.py" mode-*.log`.
-The `module` column is QuickJS engine setup and `vm` is the remainder of
+The `read` column counts time with any snapshot read outstanding outside
+VM startup. Older logs use summed serial reads. The `module` column is QuickJS engine setup and `vm` is the remainder of
 runtime creation. `other` is calculated within each worker before taking
 medians. Do not sum independently rounded medians to reconstruct totals.

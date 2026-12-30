@@ -21,6 +21,8 @@ def read(path):
         for key in ("vm", "module"):
             assert measurements[key]["count"] == size
         times = {k: v["ms"] for k, v in measurements.items()}
+        if "readOutsideVm" in times:
+            times["read"] = times.pop("readOutsideVm")
         times.setdefault("compile", 0)
         times["vm"] -= times["module"]
         times["registry"] = row["registry"]

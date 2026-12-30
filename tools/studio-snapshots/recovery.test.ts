@@ -4,9 +4,27 @@ import { join } from 'node:path'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { runSnapshots } from './scenario'
 
-// All phases are serial for snapshot updates. Module startup is nested
+// Reads can overlap activation. Module startup is nested
 // inside VM creation, so report it separately from the rest of the VM.
 const stats = vi.hoisted(() => {
+  // Read durations overlap each other and VM startup during prefetch.
+  // Count wall time with at least one read outstanding outside VM setup.
+  let reads = 0
+  let vms = 0
+  let last = 0
+  let exposed = 0
+  function transition(phase: string, delta: number, now: number) {
+    if (reads && !vms) {
+      exposed += now - last
+    }
+    last = now
+    if (phase === 'read') {
+      reads += delta
+    }
+    if (phase === 'vm') {
+      vms += delta
+    }
+  }
   const samples = new Map<string, number[]>()
   function measure<Args extends unknown[], T>(
     phase: string,
@@ -14,16 +32,27 @@ const stats = vi.hoisted(() => {
   ) {
     return async (...args: Args) => {
       const start = performance.now()
+      transition(phase, 1, start)
       try {
         return await run(...args)
       } finally {
+        const end = performance.now()
+        transition(phase, -1, end)
         const values = samples.get(phase) ?? []
-        values.push(performance.now() - start)
+        values.push(end - start)
         samples.set(phase, values)
       }
     }
   }
-  return { samples, measure }
+  return {
+    samples,
+    measure,
+    exposed: () => exposed,
+    reset() {
+      exposed = 0
+      samples.clear()
+    },
+  }
 })
 
 const { measure, samples } = stats
@@ -156,19 +185,22 @@ it('profiles recovery with a fresh VM for every plugin', async () => {
         save: measure('save', storage.save),
       }
     },
-    reset: () => samples.clear(),
+    reset: stats.reset,
     phases(active, revision, calls) {
       if (revision) {
         expect(samples.get('module')).toHaveLength(active)
         expect(samples.get('vm')).toHaveLength(active)
         expect(samples.get('read')).toHaveLength(active - 1)
         expect(samples.get('compile')?.length ?? 0).toBe(
-          process.env.REUSE_SOURCE === '1' ? 0 : active - 1
+          process.env.REUSE_SOURCE === '1' ||
+            process.env.RECOVERY_PREFETCH === '1'
+            ? 0
+            : active - 1
         )
         expect(calls).toBe(2)
       }
 
-      return profile()
+      return { ...profile(), readOutsideVm: { count: 1, ms: stats.exposed() } }
     },
   })
 }, 60000)
