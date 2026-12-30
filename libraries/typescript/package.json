@@ -20,14 +20,18 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "src/*.ts",
+    "src/examples/document-workspace.ts",
+    "!src/*.test.ts",
+    "!src/*.spec.ts"
   ],
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist', {recursive:true,force:true})\" && tsc -p tsconfig.json",
     "prepack": "npm run build"
   },
-  "dependencies": {
-    "@preact/signals-core": "1.14.4"
+  "peerDependencies": {
+    "@preact/signals-core": "^1.14.4"
   },
   "devDependencies": {
     "typescript": "7.0.2"

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@preact/signals-core": "1.14.4",
     "plankton": "file:../../libraries/typescript"
   },
   "devDependencies": {
