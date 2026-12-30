@@ -29,6 +29,10 @@ class Measured extends Registry {
 
 type Storage = ReturnType<typeof pluginStorageFixture>['storage']
 interface Profile {
+  afterUpdates?: (
+    manager: PluginInstallations,
+    storage: Storage
+  ) => Promise<void>
   storage: (storage: Storage) => Storage
   reset: () => void
   phases: (active: number, revision: number, calls: number) => unknown
@@ -37,9 +41,8 @@ interface Profile {
 export async function runSnapshots(profile?: Profile) {
   const registry = new Measured()
   const fixture = pluginStorageFixture()
-  const host = createPersonalPluginsExtension(
-    profile?.storage(fixture.storage) ?? fixture.storage
-  )
+  const storage = profile?.storage(fixture.storage) ?? fixture.storage
+  const host = createPersonalPluginsExtension(storage)
   let manager!: PluginInstallations
   const capture = factory({
     dependencies: { host },
@@ -88,6 +91,28 @@ export async function runSnapshots(profile?: Profile) {
         `export default { metadata: ${JSON.stringify(metadata)}, activate(zds) { zds.contribute("command", {id:"test", title:"Test", run() {}}) }}${padding}`
       )
     )
+    // Alternate normal updates with starts inside a real verification
+    // read. Wait for the timer before starting the activation stopwatch.
+    const overlap =
+      process.env.OVERLAP_SCAN === '1' && revision >= 32 && revision % 2 === 0
+    if (overlap) {
+      const started = Promise.withResolvers<void>()
+      const check = storage.matchesSnapshot
+      let reading = false
+      storage.matchesSnapshot = async (reference) => {
+        storage.matchesSnapshot = check
+        const pending = check(reference)
+        reading = true
+        started.resolve()
+        try {
+          return await pending
+        } finally {
+          reading = false
+        }
+      }
+      await started.promise
+      expect(reading).toBe(true)
+    }
     profile?.reset()
     registry.calls = registry.elapsed = 0
     const start = performance.now()
@@ -107,6 +132,7 @@ export async function runSnapshots(profile?: Profile) {
       revision,
       active,
       total,
+      overlap,
       returned,
       calls: registry.calls,
       registry: registry.elapsed,
@@ -130,6 +156,7 @@ export async function runSnapshots(profile?: Profile) {
   globalThis.gc?.()
   const live = process.memoryUsage()
   const rss = process.resourceUsage().maxRSS
+  await profile?.afterUpdates?.(manager, storage)
   let stopped: NodeJS.MemoryUsage | undefined
   if (large) {
     const provider = manager.settings.entries.peek()[0].installation.id

@@ -60,3 +60,14 @@ for phase in ("live", "stopped", "released"):
             f"{key}={median(r[3][phase][key] for r in runs) / 2**20:.2f}"
             for key in ("heapUsed", "external", "arrayBuffers", "rss")
         ))
+
+if any(row.get("overlap") for run in runs for row in run[3]["results"]):
+    for overlap in (False, True):
+        samples = [
+            [row["total"] for row in run[3]["results"]
+             if row["revision"] >= 32 and row["overlap"] == overlap]
+            for run in runs
+        ]
+        assert all(len(group) == 4 for group in samples)
+        print("Update during scan" if overlap else "Update between scans",
+              "ms", round(median(median(group) for group in samples), 2))

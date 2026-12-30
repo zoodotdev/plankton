@@ -492,6 +492,61 @@ the new revision to select the assertions. Run separate pairs with
 `LARGE_SNAPSHOTS=1` for the padded source and stopped-chain sample.
 The profile script takes medians within each worker before combining workers.
 
+## Background snapshot verification
+
+Studio `648ec688a5` checks the bytes of installed snapshots against the
+references in the current account session. The timer waits five seconds
+between serial passes. A busy installation manager delays the next attempt
+by 250 ms. The monitor owns no activation, grants or VM state. A mismatch
+or read failure warns in Settings while the verified build remains usable.
+
+### Detection and cost
+
+In each of two local-file workers, the fixture installed 32 plugins,
+waited for a clean scan, flipped one byte in the last saved copy, observed
+the manager warning on the next pass, restored the original bytes and
+checked that the following pass cleared the warning. All 32 plugins stayed
+active. The padded case adds a 64 KiB comment to each plugin.
+
+| Measurement | Standard | Padded |
+| --- | ---: | ---: |
+| Edit to warning in manager | 5.030 s | 5.020 s |
+| Median elapsed time per scan | 18.85 ms | 23.62 ms |
+| Mean process CPU per scan | 25.38 ms | 30.92 ms |
+| Approximate share of one core | 0.51% | 0.62% |
+| JS heap before scans | 133.91 MiB | 138.11 MiB |
+| JS heap after scans | 133.94 MiB | 138.02 MiB |
+| External memory before scans | 24.91 MiB | 24.91 MiB |
+| External memory after scans | 24.91 MiB | 25.04 MiB |
+
+The CPU estimate divides mean user plus system CPU time by the five-second
+delay. Each sample covers the first file check through the last result,
+including unrelated worker activity during that window. It excludes
+rendering alerts. Heap samples follow forced collection. Neither worker
+exceeded its previous peak resident size during the three scans. The padded
+fixture logically rereads about 2 MiB per pass, potentially from OS cache.
+These are small samples on a warm local filesystem. Detection can take
+longer with busy accounts, background timer throttling or slower storage.
+An edit reversed between scans can still escape detection. Preferences
+themselves are outside the scan.
+
+### Activation
+
+Three pairs of workers alternated order against Studio `592612196b` with
+nine provider updates each at 32 plugins. Median recovery was 49.00 ms
+before and 48.16 ms after. Worker medians ranged from 47.62 to 49.25 ms
+and 47.48 to 50.23 ms respectively. Live heap was 133.96 and 134.03 MiB.
+These updates finished before the first scan. A separate Studio test holds
+a check open through replacement and verifies that its late result is
+ignored. That test establishes independence from the pending read but
+does not measure contention for a busy disk.
+
+Use the recovery profile with `DISK=1 SESSION_SNAPSHOTS=1` and
+`REPEAT_UPDATES=1` for the activation comparison. Add `OVERLAP_SCAN=1` on the new revision for the paired timing test.
+For the monitor measurement on the new revision, replace `REPEAT_UPDATES=1` with
+`CHECK_INTEGRITY=1`. Add `LARGE_SNAPSHOTS=1` for the padded case.
+Read `INTEGRITY_RESULT` alongside `SNAPSHOT_RESULT` in each worker log.
+
 ## Method
 
 The [fixture](../tools/studio-snapshots/scenario.ts) loads the bundled

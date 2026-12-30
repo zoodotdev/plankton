@@ -151,6 +151,7 @@ vi.mock(import('quickjs-emscripten-core'), async (load) => {
 
 // Use Studio's file scheduler and snapshot verifier in a fresh directory.
 // Reads follow installs in the same worker, so the OS cache may be warm.
+let snapshotDir: string
 async function diskStorage() {
   const { moduleFsViaModuleImport, StorageName } = await import(
     '../../src/lib/fs-zds'
@@ -162,6 +163,7 @@ async function diskStorage() {
     '../../src/lib/personalPlugins/persistence'
   )
   const dir = await mkdtemp(join(tmpdir(), 'studio-recovery-'))
+  snapshotDir = dir
   onTestFinished(() => rm(dir, { recursive: true, force: true }))
   await moduleFsViaModuleImport({ type: StorageName.NodeFS, options: {} })
   return createFilePluginStorage(
@@ -177,6 +179,13 @@ async function diskStorage() {
 it('profiles recovery with a fresh VM for every plugin', async () => {
   const disk = process.env.DISK === '1' ? await diskStorage() : undefined
   await runSnapshots({
+    ...(process.env.CHECK_INTEGRITY === '1' && disk
+      ? {
+          afterUpdates: (await import('./integrity')).measureIntegrity(
+            snapshotDir
+          ),
+        }
+      : {}),
     storage: (fallback) => {
       const storage = disk ?? fallback
       return {
