@@ -1152,8 +1152,48 @@ Use replacement to change children.
 a closed middle region between two prepared sequences gives exactly the
 full planner's completion list with sufficient fuel. The preload lemma
 also preserves errors inside the region. These results concern the resolved
-graph. Native eligibility checks, nested checkpoints, adoption and callbacks
-are covered by differential tests and remain outside the proof.
+graph.
+
+### Dynamic checkpoint reuse
+
+[Checkpoint.lean](Checkpoint.lean) models the rest of a traversal as a
+sequence of questions. For each key, which definition won selection? Has
+it already run? Each answer can change which question comes next. Even a
+definition that loses selection can affect the result.
+
+`Query.replay` proves that agreement on the **previous** lookup path
+preserves both the result and the entire path. There is no need to predict
+the new path. Equal answers lead to the same next question at every step.
+
+The TypeScript strategy can use keys alone. The `guarded` theorem
+justifies two checks against the keys consulted by the remaining traversal.
+
+1. **When saving**, the old branch must have emitted no consulted key.
+   Otherwise removing it could expose a suppressed definition.
+2. **When reusing**, the replacement must emit no consulted key.
+   Otherwise a new winner or an already visited entry could change the result.
+
+[Executable examples](CheckpointTests.lean) show why both checks matter.
+Removing one winner even exposes a cycle. They also show why these tests
+are conservative. Changing children from `[1]` to `[1, 6]` preserves the
+answer for key 1 and the remaining traversal never asks about 6.
+`agrees_replay` permits reuse here. The current runtime checks overlap
+and resumes traversal instead.
+
+`plan_eq_walk` connects the instrumented planner to the existing planner.
+`resume_equivalent` proves that for any finite sequence of replacement
+child lists at one checkpoint, the cached algorithm produces the same
+ordered rows or modeled error (cycle or fuel exhaustion) at each step as
+running the prefix, replacement and pending siblings again.
+`failure_keeps_cache` proves that a failed edit preserves the prior cache.
+
+The comparison assumes a successful, stable prefix including preselected
+winners, the same owner, ancestor paths and pending siblings, and fixed
+definitions and child lists outside the edit. Only emitted keys can change
+the answers visible to later siblings. A new configuration or owner starts
+a fresh history. Lean does not verify that TypeScript captures these frames,
+records every lookup, or implements the modeled identities correctly.
+Native adoption, callback effects and disposal remain outside this proof.
 
 TypeScript and Rust now share unchanged cleanup order across publications.
 [PersistentCleanup.lean](PersistentCleanup.lean) models an edit as two

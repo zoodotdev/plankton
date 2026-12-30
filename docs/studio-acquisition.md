@@ -58,8 +58,12 @@ depends on. In that case the registry resumes the enclosing plans at the
 next sibling so that later keys and dependencies are resolved again.
 The [tests](../libraries/typescript/src/acquisition.test.ts) compare those
 histories with full traversal and check rejection, cleanup and recovery.
-The Lean result for [closed regions](../language/Acquisition.lean) does
-not prove the native checkpoint guards or callback behavior.
+The [dynamic checkpoint proof](../language/README.md#dynamic-checkpoint-reuse)
+extends the [closed region result](../language/Acquisition.lean) to modeled
+key lookups and pending siblings. It proves both guards suffice for replay
+at a fixed checkpoint. The native tests still matter because Lean assumes
+complete lookup tracking and correct restoration of the enclosing plans,
+and does not model callback effects.
 
 ## Reproduce locally
 
