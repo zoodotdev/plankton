@@ -7,5 +7,5 @@ if [ "$1" = verify ]; then
 else
   cp "$TARGET/ordered/Bench.elm" "$TARGET/ordered/elm.cjs" .
   elm make Bench.elm --optimize --output=bench.js >&2
-  node elm.cjs
+  python3 "$TARGET/../../tools/peak-rss.py" peak-rss.bytes node elm.cjs
 fi

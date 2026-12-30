@@ -86,6 +86,16 @@ for (const name of names) {
   console.log(name, report.coverage)
   if (action === 'bench') {
     report.medianMicroseconds = timings(label, driver('bench'))
+    report.peakRssBytes = Number(read(resolve(cwd, 'peak-rss.bytes')))
+    if (
+      !Number.isSafeInteger(report.peakRssBytes) ||
+      report.peakRssBytes <= 0
+    ) {
+      throw Error('Missing benchmark peak RSS')
+    }
+    report.platform = process.platform
+    report.arch = process.arch
+    console.log(name, 'peak RSS bytes', report.peakRssBytes)
     console.table(report.medianMicroseconds)
   }
   writeFileSync(

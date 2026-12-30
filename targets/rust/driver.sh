@@ -7,5 +7,5 @@ if [ "$1" = verify ]; then
 else
   cp "$TARGET/ordered/bench.rs" .
   rustc -O --edition 2024 bench.rs -o bench
-  ./bench
+  python3 "$TARGET/../../tools/peak-rss.py" peak-rss.bytes ./bench
 fi

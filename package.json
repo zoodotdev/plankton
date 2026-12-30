@@ -13,7 +13,8 @@
     "test": "npm run integration && npm run verify",
     "verify": "node tools/targets.mjs verify",
     "bench": "node tools/targets.mjs bench",
-    "integration": "npm run build && node --test tools/*.test.mjs && vitest run libraries/typescript/src && sh language/check-platforms.sh --integration"
+    "integration": "npm run build && node --test tools/*.test.mjs && vitest run libraries/typescript/src && sh language/check-platforms.sh --integration",
+    "bench:cleanup": "node tools/bench-cleanup.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.0",

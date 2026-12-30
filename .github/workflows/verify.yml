@@ -59,6 +59,13 @@ jobs:
       - uses: ./.github/actions/setup
       - run: rustup component add rustfmt
       - run: npm run integration
+      - name: Measure registry replacement latency and memory
+        run: npm run bench:cleanup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cleanup
+          path: reports/cleanup.json
+          if-no-files-found: error
       - run: git diff --exit-code
 
   ordered:
@@ -82,7 +89,7 @@ jobs:
           if [ -f "$setup" ]; then sh "$setup"; fi
       - name: Compare with Lean and measure scaling
         run: npm run bench -- "$TARGET_ID"
-      - name: Show coverage and median microseconds
+      - name: Show coverage, median microseconds and peak RSS
         if: always()
         run: |
           if [ -f "reports/$TARGET_ID.json" ]; then

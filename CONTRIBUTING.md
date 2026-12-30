@@ -8,7 +8,8 @@ TypeScript tools, then `npm run apps`. This exercises the libraries without Lean
 To regenerate libraries or run the formal and conformance suites, install
 elan and use the [pinned Lean toolchain](language/lean-toolchain). Commands
 run from the repository root on macOS or Linux. Use separate checkouts for
-concurrent suites because generators share `language/.lake/`.
+concurrent suites because generators share `language/.lake/`. Benchmarks
+use Python 3.9 or newer to measure child process memory.
 
 ## Choose where a change belongs
 
@@ -41,6 +42,7 @@ concurrent suites because generators share `language/.lake/`.
 | `npm test` | Integration and all ordered targets |
 | `npm run bench -- elm` | Verify one target, then benchmark it |
 | `npm run bench` | Verify and benchmark all target languages |
+| `npm run bench:cleanup` | Measure managed registry replacements and process memory |
 | `sh language/bench-tape.sh` | Include the compiled Lean reference for comparison |
 
 Edit generated behavior in Lean and inspect the diff after regeneration.
@@ -60,8 +62,8 @@ For performance claims include toolchain, machine, workloads, before/after
 results and any workloads that regressed. Compare runs on the same machine.
 
 The [workflow](.github/workflows/verify.yml) runs integration separately from
-the target matrix. Reports in `reports/<id>.json` contain matched frame counts
-and median microseconds per workload. The scaling check is a smoke test for
+the target matrix. Reports in `reports/<id>.json` contain matched frame counts,
+peak RSS and median microseconds per workload. The scaling check is a smoke test for
 large regressions. Absolute timings vary with machine load. Investigate a
 failure using the attached inputs, expected frames and actual output before
 changing any budget.

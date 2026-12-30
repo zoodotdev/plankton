@@ -101,6 +101,49 @@ largest width must take at most eight times the smallest width plus 250 µs.
 This initial budget allows noise on shared runners. It cannot catch uniform
 slowdowns or establish asymptotic complexity.
 
+### Process memory
+
+In bench mode wrap only the final runtime command with
+`python3 "$TARGET/../../tools/peak-rss.py" peak-rss.bytes`. Leave stdout
+available for the existing timing protocol. For example, a Node driver runs
+`python3 "$TARGET/../../tools/peak-rss.py" peak-rss.bytes node bench.mjs`.
+The wrapper uses the child process's kernel high-water mark, converting
+Linux KiB and macOS bytes to bytes. The driver must write one positive
+value in its working directory. Compilation, Lean and the harness run
+outside this process.
+
+`reports/<id>.json` records `peakRssBytes` for the complete ordered-edit
+workload in one process. It includes the language runtime, fixtures,
+allocator and live data. TypeScript and Elm include Node. Compare the
+same workload, host and architecture. A reserved arena may be much larger
+than the pages resident in memory. These figures cannot isolate allocations
+by operation or distinguish garbage awaiting collection from live state.
+
+### Registry replacement
+
+`npm run bench:cleanup` records end-to-end replacement time and peak RSS
+in `reports/cleanup.json` for the managed Rust and TypeScript registries.
+Pass a trusted local Git revision with `npm run bench:cleanup -- d754057`
+to compare against the last version before persistent pages. The runner
+builds that revision's library with the same benchmark, toolchain and
+installed dependencies. It executes code from the specified commit.
+
+Each fresh process alternates two disjoint sets of leaf factories under
+a single slot in the middle of a registry. The reported size includes
+the slot. Each case checks start and cleanup counts after disposal.
+Timing includes draft acquisition, publication, retirement and startup.
+The first eight of 40 replacements warm up the process. The report keeps
+each process's median over 32 timed replacements and its peak RSS over
+the whole run, then reports medians across three fresh processes with
+alternating version order. TypeScript also records V8 heap usage after
+explicit collection with the final registry still live. This includes
+the benchmark's own references. Neither metric measures page storage alone.
+
+The replacement workload exercises aligned plans. Use the separate
+[repair benchmark](../targets/typescript/bench-repair.mjs) for displaced
+children. The two registry benchmarks and the ordered-edit benchmark
+measure different operations.
+
 ## Beyond replay
 
 A target with `nativeEmitter: true` asks [GenerateTape](../language/GenerateTape.lean)

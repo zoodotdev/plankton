@@ -11,6 +11,6 @@ case "$1" in
     diff -u "$library/policy.fs" policy.fs
     diff -u "$library/commit.fs" commit.fs
     exec gforth "$library/plankton.fs" "$TARGET/ordered/check.fs" -e check-example "$TARGET/ordered/verify.fs" cases.fs -e bye ;;
-  bench) exec gforth "$library/plankton.fs" "$TARGET/ordered/bench.fs" -e bye ;;
+  bench) exec python3 "$TARGET/../../tools/peak-rss.py" peak-rss.bytes gforth "$library/plankton.fs" "$TARGET/ordered/bench.fs" -e bye ;;
   *) exit 2 ;;
 esac
