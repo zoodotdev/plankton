@@ -205,6 +205,7 @@ written native examples above.
 
 ## Explore the model
 
+- [Cleanup across resources](language/README.md#cleanup-across-resources) and [replacement and rollback proofs](language/CleanupOrder.lean)
 - [Ownership equivalence proof](language/OwnershipEquivalence.lean) and [first acquisition and last release proofs](language/SharedOwnership.lean)
 - [Language guide](language/README.md) and [platform requirements](language/Portability.lean)
 - [Facet-local order and ownership](language/README.md#facet-local-order-and-ownership) and [equivalence proofs](language/LocalEquivalence.lean)

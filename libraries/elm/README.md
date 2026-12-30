@@ -13,7 +13,10 @@ for an executable example using `elm/json` for ports.
   for ordinary state. Thread the result of `Lifecycle.configure` or
   `Lifecycle.replace` through successive publications and interpret the
   returned effects. Configure an empty list to shut down. Resource identity
-  follows the stable key within this registry.
+  follows the stable key within this registry. Start effects follow
+  acquisition order. Cleanup runs in reverse acquisition order so that
+  consumers finish before their dependencies. A rejected draft emits no
+  effects.
 - `Plankton.Policy` supplies priority selection and service resolution.
   Smaller numeric ranks win. Equal ranks preserve input order.
 - `Plankton.Changes` applies ordered edits to a persistent snapshot.

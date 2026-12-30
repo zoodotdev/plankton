@@ -228,6 +228,13 @@ subscribers receive queued updates. Constructor failures roll back new instances
 and preserve the previous graph. Cleanup and startup errors are collected and
 leave the committed graph in place.
 
+A rejected draft can contain a cycle among lifetime constraints. For
+example, placing a constructor dependency in the consumer's children
+requires both instances to release first. In that case rollback uses
+reverse acquisition order for the draft, preserving constructor dependencies
+even when child ordering cannot be satisfied. See the
+[cleanup proof](../../language/README.md#cleanup-across-resources).
+
 The registry keeps settlement work if the calling future is dropped. Call
 `finish_pending().await` to resume it, or let the next mutation finish it first.
 If that work returns an error, the next mutation returns that error before

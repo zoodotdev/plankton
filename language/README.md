@@ -999,8 +999,8 @@ children so a throwing getter still triggers cleanup.
   startup. A publication or cleanup error cannot undo the committed graph.
 * `releaseBefore` applies the planner's ordering proof to lifetime edges.
   A consumer releases before its dependency and a child before its owner.
-  In a cyclic failed draft, rollback skips back edges to attempt all cleanups.
-  The strict ordering proof covers successful plans only.
+  [CleanupOrder.lean](CleanupOrder.lean) extends this to transitive
+  dependencies, retained instances and rollback.
 * `readableIff` excludes acquisition, including reads of cached observations.
   `sameRevision` proves that two modeled cells expose the same completed
   transition assuming observers see only batch boundaries. Preact implements
@@ -1010,6 +1010,52 @@ The registry supplies factory calls, staged writes, state storage and error
 aggregation. The generated driver awaits release and resets the phase in the
 same async function. An extra async wrapper can let a queued configuration
 observe a registry still settling after its final cleanup.
+
+#### Cleanup across resources
+
+Suppose a board captures a feed, and the feed captures a grid connection.
+The board may still use the connection during cleanup. Each row below
+shows the order in which the registry finishes an instance's cleanup.
+
+| Operation | Cleanup queue | Still live |
+| --- | --- | --- |
+| Remove all three | Board, feed, grid | None |
+| Replace the board with a new consumer of the same feed | Old board | Feed and grid |
+| Fail after constructing a provisional board and feed against an existing grid | Provisional board, provisional feed | Grid and the entire old graph |
+
+[CleanupOrder.lean](CleanupOrder.lean) treats each identity as one acquired
+instance. A capture points from consumer to dependency. The following
+results concern arbitrary finite chains of these edges.
+
+- `fromPlanner` connects the planner's successful walk to the disposal
+  order. `Ordered.safe` proves that any prefix containing a dependency
+  already contains all its consumers, including indirect ones.
+- `retainedClosed` explains why the filter can skip retained instances.
+  A retained consumer must keep the same captured dependencies, and the
+  surviving graph must include them. Child lists may change independently.
+- `settlement` uses the lifecycle stage predicates. At any consumer in
+  either filtered queue, each dependency is absent from the completed
+  prefix and is either retained or strictly later in the queue.
+- `unwind` proves the same property for a failed draft using reverse
+  acquisition order. Successfully returned instances must have been
+  acquired after their dependencies. A constructor that throws before
+  returning remains responsible for its own partial work.
+
+Lean also checks two counterexamples. Keeping a consumer while dropping a
+capture breaks the guarantee. Declaring the same instance as both a child
+and a dependency creates opposing constraints that no order can satisfy.
+TypeScript and Rust reject a lifetime cycle before publication. During
+rollback they unwind the draft in reverse acquisition order if its full
+lifetime graph is cyclic. This prioritizes constructor dependencies over
+child ordering for that draft.
+
+The model assumes the host finishes each instance's cleanup before moving
+to the next. The managed registries await stop and disposal in sequence.
+The proof concerns scheduling. It cannot ensure that a callback succeeds,
+that a foreign runtime implements the model, or that an unrelated external
+handle stays valid. Elm emits starts in acquisition order and cleanup in
+reverse acquisition order. A rejected Elm draft emits no effects. Gforth
+currently supports only leaf resources, with no inter-resource edges.
 
 Run `sh generate-lifecycle.sh` to regenerate. `sh check.sh` compares
 [128 Lean traces](GenerateLifetimes.lean) with the [TypeScript registry](conformance/lifecycle.ts).
@@ -1896,8 +1942,9 @@ the revision at which the resource was acquired.
 
 The registry specification models the result of planning. It assumes cycle
 rejection, consistent definitions per key and correct dependency closure.
-It does not prove the native planners, release order, absence of transient
-callbacks during publication or reversal of arbitrary side effects.
+The separate [cleanup proof](CleanupOrder.lean) covers release scheduling
+in the model. Native planner correctness, transient callbacks during
+publication and reversal of arbitrary side effects remain outside it.
 
 The [generator](Conformance.lean) runs every three-action history over seven
 actions. Each starts with an empty slot. Actions install zero, one or both

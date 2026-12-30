@@ -210,6 +210,13 @@ does not revert the committed graph. Acquisition/publication failures and cleanu
 failures are preserved together. Overlapping mutations are rejected while a
 transaction or cleanup is in progress.
 
+A rejected draft can contain a cycle among lifetime constraints. For
+example, placing a constructor dependency in the consumer's children
+requires both instances to release first. In that case rollback uses
+reverse acquisition order for the draft, preserving constructor dependencies
+even when child ordering cannot be satisfied. See the
+[cleanup proof](../../language/README.md#cleanup-across-resources).
+
 ## Helper functions
 
 These helpers define contributions and resources, group shared tokens, and control
