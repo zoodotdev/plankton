@@ -71,7 +71,13 @@ publish old next =
                 ( False, False ) ->
                     Nothing
 
-        effects entries =
-            entries |> Dict.toList |> List.filterMap (\( key, hooks ) -> change key hooks)
+        effects entries keys =
+            List.filterMap (\key -> Dict.get key entries |> Maybe.andThen (change key)) keys
+
+        retired =
+            effects before (List.reverse (Plankton.acquisitionOrder old))
+
+        started =
+            effects after (Plankton.acquisitionOrder next)
     in
-    ( next, effects before ++ effects (Dict.diff after before) )
+    ( next, retired ++ started )

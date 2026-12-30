@@ -39,6 +39,9 @@ check cases =
     if cases.subscription then
         Just "Snapshot tests require a sampling platform"
 
+    else if not checkCleanupOrder then
+        Just "Resource effects did not follow constructor dependencies"
+
     else if not checkOwnership then
         Just "Factory lifetime did not follow the graph"
 
@@ -358,3 +361,34 @@ checkOwnership =
 
         _ ->
             False
+
+
+checkCleanupOrder =
+    let
+        -- Alphabetical order cannot implement either traversal of this chain.
+        grid =
+            Lifecycle.resource "middle" "+grid" "-grid"
+
+        consumer key name dependency =
+            Factory
+                { key = key
+                , dependencies = [ dependency ]
+                , create = \_ -> Ok { state = Lifecycle.Resource ("+" ++ name) ("-" ++ name), children = [] }
+                }
+
+        feed =
+            consumer "a" "feed" grid
+
+        board =
+            consumer "z" "board" feed
+
+        publish roots ( current, previous ) =
+            Lifecycle.configure roots current
+                |> Result.map (\( next, effects ) -> ( next, previous ++ effects ))
+    in
+    (publish [ Mount board ] ( Plankton.empty, [] )
+        |> Result.andThen (publish [ Mount grid ])
+        |> Result.andThen (publish [])
+        |> Result.map Tuple.second
+    )
+        == Ok [ "+grid", "+feed", "+board", "-board", "-feed", "-grid" ]

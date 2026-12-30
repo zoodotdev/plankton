@@ -4,6 +4,7 @@ module Plankton exposing
     , Factory(..)
     , InstanceId
     , Registry
+    , acquisitionOrder
     , collect
     , configure
     , empty
@@ -76,6 +77,18 @@ type Registry state contribution
 empty : Registry state contribution
 empty =
     Registry { roots = [], mounted = Dict.empty, contributions = [], nextId = 0 }
+
+
+{-| Dependencies receive their instance IDs before their consumers.
+Retained factories keep both their IDs and their captured dependencies.
+-}
+acquisitionOrder : Registry state contribution -> List String
+acquisitionOrder (Registry current) =
+    current.mounted
+        |> Dict.values
+        |> List.map .id
+        |> List.sortBy (\(InstanceId _ stamp) -> stamp)
+        |> List.map (\(InstanceId key _) -> key)
 
 
 mountedStates : Registry state contribution -> Dict String state
