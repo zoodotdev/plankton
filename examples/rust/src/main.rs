@@ -1,8 +1,8 @@
 use plankton::{Binding, BindingOptions, Facet, Precedence, Registry, RegistryError};
 
-struct Panels;
+struct Notices;
 
-impl Facet for Panels {
+impl Facet for Notices {
     type Input = &'static str;
     type Output = Vec<Self::Input>;
 
@@ -11,11 +11,11 @@ impl Facet for Panels {
     }
 }
 
-fn panel(title: &'static str, precedence: Precedence) -> Binding {
-    Binding::with_options::<Panels>(
-        move || title,
+fn notice(message: &'static str, precedence: Precedence) -> Binding {
+    Binding::with_options::<Notices>(
+        move || message,
         BindingOptions {
-            key: Some("sidebar".into()),
+            key: Some("marquee".into()),
             precedence,
         },
     )
@@ -24,13 +24,16 @@ fn panel(title: &'static str, precedence: Precedence) -> Binding {
 fn main() -> Result<(), RegistryError> {
     futures_lite::future::block_on(async {
         let mut app = Registry::new();
-        for show_outline in [false, true, false] {
-            let mut extensions = vec![panel("Help", Precedence::Default).into()];
-            if show_outline {
-                extensions.push(panel("Outline", Precedence::High).into());
+        for solar_surplus in [false, true, false] {
+            let mut extensions =
+                vec![notice("Seed swap in the courtyard", Precedence::Default).into()];
+            if solar_surplus {
+                extensions.push(
+                    notice("Surplus solar! Charge your bike for free", Precedence::High).into(),
+                );
             }
             app.configure(extensions).await?;
-            println!("{}", app.get::<Panels>().join(", "));
+            println!("{}", app.get::<Notices>().join(", "));
         }
         app.dispose().await
     })

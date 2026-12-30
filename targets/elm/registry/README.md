@@ -3,7 +3,7 @@
 This registry composes Elm extensions and keeps shared state alive
 when a plugin's children change.
 
-Use the [native library](../../../libraries/elm) and [panels application](../../../examples/elm)
+Use the [native library](../../../libraries/elm) and [noticeboard application](../../../examples/elm)
 for a standalone build without Lean.
 
 ## Run the document workspace integration fixture

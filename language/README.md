@@ -1341,6 +1341,21 @@ def sharedWorkspace := plankton% {
 }
 ```
 
+#### Does a factory depend on a share?
+
+A factory can have dependencies, a shared resource, both or neither.
+In `attach(paper)`, the editor depends on the paper. The dependency runs
+one way. The optional `share display` asks the host to open a display
+for the editor instance. The constructor receives the paper. The pool
+keeps the cleanup returned by `display`.
+
+Suppose two windows in one session show the same editor instance.
+The first window opens its display. The second keeps it alive. If one
+window switches to a newer version with a different editor instance,
+that instance gets its own display. The old display closes when the
+last window leaves the old instance. Two different factories spelling
+`share display` reuse the same host operation but have separate lifetimes.
+
 #### Where does `display` come from?
 
 Read `⚙ editor : View := attach(paper) ∞ display ∿! paint(panels)` in layers.

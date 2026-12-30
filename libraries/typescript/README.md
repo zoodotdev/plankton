@@ -7,7 +7,7 @@ runtime.
 
 From the repository root, run `npm ci` and `npm pack --workspace plankton`.
 Install the resulting tarball in another Node project to use the ESM package
-and declarations. See the [panels application](../../examples/typescript/main.ts).
+and declarations. See the [noticeboard application](../../examples/typescript/main.ts).
 
 For design guidance and checks, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

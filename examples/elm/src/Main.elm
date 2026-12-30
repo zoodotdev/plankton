@@ -8,29 +8,29 @@ import Platform
 port report : List String -> Cmd msg
 
 
-type alias Panel =
+type alias Notice =
     ( Int, Maybe String, () -> Maybe String )
 
 
-help : Extension () Panel
-help =
-    Binding ( 1, Just "sidebar", \() -> Just "Help" )
+seedSwap : Extension () Notice
+seedSwap =
+    Binding ( 1, Just "marquee", \() -> Just "Seed swap in the courtyard" )
 
 
-outline : Extension () Panel
-outline =
-    Binding ( 0, Just "sidebar", \() -> Just "Outline" )
+freeCharging : Extension () Notice
+freeCharging =
+    Binding ( 0, Just "marquee", \() -> Just "Surplus solar! Charge your bike for free" )
 
 
-showPanels extensions ( registry, titles ) =
+showNotices extensions ( registry, messages ) =
     Plankton.configure extensions registry
         |> Result.map
             (\next ->
                 let
                     selected =
-                        Plankton.collect (\_ panel -> Just panel) Policy.effective next
+                        Plankton.collect (\_ notice -> Just notice) Policy.effective next
                 in
-                ( next, titles ++ [ String.join ", " selected ] )
+                ( next, messages ++ [ String.join ", " selected ] )
             )
 
 
@@ -39,9 +39,9 @@ main =
     Platform.worker
         { init =
             \() ->
-                case List.foldl (Result.andThen << showPanels) (Ok ( Plankton.empty, [] )) [ [ help ], [ help, outline ], [ help ] ] of
-                    Ok ( _, titles ) ->
-                        ( (), report titles )
+                case List.foldl (Result.andThen << showNotices) (Ok ( Plankton.empty, [] )) [ [ seedSwap ], [ seedSwap, freeCharging ], [ seedSwap ] ] of
+                    Ok ( _, messages ) ->
+                        ( (), report messages )
 
                     Err _ ->
                         ( (), report [ "Configuration failed" ] )

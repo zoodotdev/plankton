@@ -1,7 +1,7 @@
 # Plankton for Gforth
 
 Copy this directory as a unit. Use `require path/to/plankton.fs` once in
-a 64-bit Gforth program. The [panels application](../../examples/forth/main.fs)
+a 64-bit Gforth program. The [noticeboard application](../../examples/forth/main.fs)
 shows how to use dictionary addresses as facet and binding identities.
 
 | Word | Stack effect | Behavior |

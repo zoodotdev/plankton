@@ -23,14 +23,17 @@ registries.
 
 ## Run an application
 
-Each example starts with a Help panel. Enabling an outline contributes a
-higher-priority panel under the same key. Removing it reveals Help again.
+A neighborhood noticeboard advertises a seed swap. When the rooftop
+panels produce more power than the block needs, the bike co-op posts a
+higher-priority notice under the same key, `marquee`. As clouds roll in,
+the co-op withdraws its notice and the original message reappears.
+
 All four programs print the same three lines.
 
 ```text
-Help
-Outline
-Help
+Seed swap in the courtyard
+Surplus solar! Charge your bike for free
+Seed swap in the courtyard
 ```
 
 Here is the TypeScript application’s core loop.
@@ -38,18 +41,24 @@ Here is the TypeScript application’s core loop.
 ```ts
 import { contribute, Facet, Registry } from 'plankton'
 
-const panels = new Facet('panels', (items: readonly string[]) => items)
-const help = contribute(panels, () => 'Help', { key: 'sidebar' })
-const outline = contribute(panels, () => 'Outline', {
-  key: 'sidebar',
-  precedence: 'high',
+const notices = new Facet('notices', (items: readonly string[]) => items)
+const seedSwap = contribute(notices, () => 'Seed swap in the courtyard', {
+  key: 'marquee',
 })
+const freeCharging = contribute(
+  notices,
+  () => 'Surplus solar! Charge your bike for free',
+  {
+    key: 'marquee',
+    precedence: 'high',
+  }
+)
 
 const app = new Registry()
 try {
-  for (const extensions of [[help], [help, outline], [help]]) {
+  for (const extensions of [[seedSwap], [seedSwap, freeCharging], [seedSwap]]) {
     await app.configure(extensions)
-    console.log(app.get(panels).join(', '))
+    console.log(app.get(notices).join(', '))
   }
 } finally {
   await app.dispose()
@@ -130,6 +139,11 @@ same declarations in both spellings. Each pair is an alternative.
 | `~! paint(panels)` | `∿! paint(panels)` | Require a subscription with cleanup |
 | `share connect` | `∞ connect` | Share a resource across scopes |
 | `Panel -> Panels` | `Panel → Panels` | Specify a facet’s input and output types |
+
+A factory declares dependencies in its constructor arguments. In
+`factory editor : View := attach(paper) share display []`, the editor
+depends on `paper`. The optional [`share display`](language/README.md#declaring-a-shared-resource)
+controls how long the host keeps a display open for that editor instance.
 
 [Workspace.lean](language/Workspace.lean) proves that the ASCII and Unicode
 workspace examples elaborate to the same program. Its generated applications

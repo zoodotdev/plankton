@@ -33,7 +33,8 @@ function run(dir, command, ...args) {
     stdio: ['ignore', 'pipe', 'inherit'],
   })
 }
-const expected = 'Help\nOutline\nHelp\n'
+const expected =
+  'Seed swap in the courtyard\nSurplus solar! Charge your bike for free\nSeed swap in the courtyard\n'
 function check(name, output) {
   assert.equal(output, expected, name)
   console.log(name, output.trim().split('\n').join(' → '))
