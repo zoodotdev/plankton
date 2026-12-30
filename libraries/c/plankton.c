@@ -238,7 +238,7 @@ static void between(pk_store *s, pk_row *row, const pk_row *a,
     while (i < n && a->digits[i] == LIMIT)
       ++i;
     digits = alloc_n(s, i + 1, sizeof *digits);
-    if (i)
+    if (a && i)
       memcpy(digits, a->digits, i * sizeof *digits);
     digits[i] = i < n ? a->digits[i] + 1 : 1;
     ++i;
