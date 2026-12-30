@@ -5,7 +5,7 @@ declares what it contributes and which resources it needs. A **registry**
 assembles those declarations and keeps shared resources alive for as long
 as anyone in the registry needs them.
 
-## Which command handles Escape?
+## An example: which command handles Escape?
 
 In a drawing editor, Escape normally clears the selection. While the line
 tool is active, Escape should cancel the line instead.
