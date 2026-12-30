@@ -6,6 +6,7 @@ shows how to use dictionary addresses as facet and binding identities.
 
 | Word | Stack effect | Behavior |
 | --- | --- | --- |
+| `lease-move` | `holders scope present -- next action` | Start with zero holders. Pass a flag and carry the returned map forward. |
 | `initial` | `-- snapshot` | Start empty |
 | `input` | `handle token rank key value -- row` | Construct a contribution, with zero for an absent key |
 | `insert-first` | `snapshot row -- next` | Commit a front insertion |

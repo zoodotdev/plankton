@@ -1,6 +1,7 @@
 \ Load once at the start of a Gforth process. Relative includes resolve
 \ beside this file, independently of the application's working directory.
 require store.fs
+require lease.fs
 require policy.fs
 require order.fs
 require adaptive.fs

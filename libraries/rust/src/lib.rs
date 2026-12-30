@@ -2,6 +2,7 @@
 
 mod contract;
 mod factory;
+mod lease;
 mod planner;
 mod plugins;
 mod registry;
@@ -16,6 +17,7 @@ pub use contract::{
 pub use factory::{
     Dependencies, Extension, Factory, HookError, HookResult, Instance, Scope, ScopedSlot, slot,
 };
+pub use lease::{Lease, LeaseAction};
 pub use planner::{ItemKind, PlannedItem, plan};
 pub use plugins::{
     PluginActivity, PluginController, PluginRecord, PluginSpec, Plugins, create_plugin,

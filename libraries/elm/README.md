@@ -8,6 +8,8 @@ for an executable example using `elm/json` for ports.
 - `Plankton` exposes factories, instance identities and immutable registries.
   `configure` and `replace` return a new registry on success. Retain the old
   registry on error. `collect` projects and combines contributions.
+- `Plankton.Lease` tracks one resource across scopes. Start with `empty` and
+  use `move` to obtain the next lease and an action for the host.
 - `Plankton.Policy` supplies priority selection and service resolution.
   Smaller numeric ranks win. Equal ranks preserve input order.
 - `Plankton.Changes` applies ordered edits to a persistent snapshot.

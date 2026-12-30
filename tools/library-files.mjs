@@ -22,6 +22,7 @@ function emit(input, output, transform = (s) => s) {
 }
 
 for (const file of [
+  'lease.rs',
   'visit.rs',
   'policy.rs',
   'lifecycle.rs',
@@ -30,21 +31,19 @@ for (const file of [
 ]) {
   emit(`rust/${file}`, `rust/src/${file}`)
 }
-for (const file of ['policy.fs', 'commit.fs']) {
+for (const file of ['lease.fs', 'policy.fs', 'commit.fs']) {
   emit(`forth/${file}`, `forth/${file}`)
 }
-for (const file of ['changes.ts', 'policy.ts']) {
-  emit(
-    `typescript/ordered/${file}`,
-    `typescript/src/ordered/${file}`,
-    (input) =>
-      execFileSync(
-        resolve(root, 'node_modules/.bin/biome'),
-        ['format', `--stdin-file-path=${file}`],
-        { input, encoding: 'utf8', cwd: root }
-      )
+for (const file of ['lease.ts', 'ordered/changes.ts', 'ordered/policy.ts']) {
+  emit(`typescript/${file}`, `typescript/src/${file}`, (input) =>
+    execFileSync(
+      resolve(root, 'node_modules/.bin/biome'),
+      ['format', `--stdin-file-path=${file}`],
+      { input, encoding: 'utf8', cwd: root }
+    )
   )
 }
+emit('elm/Lease.elm', 'elm/src/Plankton/Lease.elm')
 emit('elm/Plankton.elm', 'elm/src/Plankton.elm')
 emit('elm/Policy.elm', 'elm/src/Plankton/Policy.elm')
 for (const file of ['Changes', 'Ranked', 'Tape', 'TapePolicy']) {
