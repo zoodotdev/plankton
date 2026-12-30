@@ -223,3 +223,6 @@ name = "Unified"
 
 [[lean_lib]]
 name = "UnifiedTests"
+
+[[lean_lib]]
+name = "CBackend"

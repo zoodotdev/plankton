@@ -153,7 +153,7 @@ measure different operations.
 A target with `nativeEmitter: true` asks [GenerateTape](../language/GenerateTape.lean)
 to emit native sources in its working directory. Existing emitters share
 [ordered policy](../language/OrderedCode.lean) and
-[tape policy](../language/TapePolicy.lean). [Forth](../targets/forth) shows how to lower the shared transaction and
+[tape policy](../language/TapePolicy.lean). [C](../targets/c) and [Forth](../targets/forth) show how to lower the shared transaction and
 arithmetic definitions without adding a workspace language. The JSON path avoids that closed
 dispatch while a new target is under development.
 

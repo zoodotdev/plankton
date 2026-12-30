@@ -1,8 +1,8 @@
 # Contributing to Plankton
 
 For a single application, follow the [native examples](README.md#run-an-application).
-For all four, install Node 24 with npm, Rust 1.88 or newer with Cargo and
-rustfmt, and 64-bit Gforth. Run `npm ci` to install the Elm compiler and
+For all five, install Node 24 with npm, Rust 1.88 or newer with Cargo and
+rustfmt, a C11 compiler and 64-bit Gforth. Run `npm ci` to install the Elm compiler and
 TypeScript tools, then `npm run apps`. This exercises the libraries without Lean.
 
 To regenerate libraries or run the formal and conformance suites, install
@@ -33,7 +33,7 @@ use Python 3.9 or newer to measure child process memory.
 | --- | --- |
 | `npm run build` | Build the TypeScript package and declarations |
 | `npm run check:zds -- ../zds` | Test a packed workspace replacement in [Studio](#npm-release-candidate). Append `--compiled` for ESM and declarations. |
-| `npm run apps` | Run all four isolated native applications |
+| `npm run apps` | Run all five isolated native applications |
 | `npm run generate` | Refresh reusable library sources |
 | `npm run check:generated` | Detect library drift without updating files |
 | `(cd language && lake build)` | Models, proofs and compiled Lean examples |

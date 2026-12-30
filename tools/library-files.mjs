@@ -52,3 +52,6 @@ for (const file of ['Changes', 'Ranked', 'Tape', 'TapePolicy']) {
       .replace(/^import (Ranked|TapePolicy)\b/gm, 'import Plankton.$1 as $1')
   )
 }
+
+emit('c/ranks.h', 'c/ranks.h')
+emit('c/policy.inc', 'c/policy.inc')

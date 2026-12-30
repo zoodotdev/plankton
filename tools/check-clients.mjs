@@ -180,6 +180,24 @@ try {
   )
   check('Elm', run('examples/elm', 'node', 'run.cjs'))
 
+  copy('libraries/c')
+  copy('examples/c/main.c')
+  run(
+    'examples/c',
+    process.env.CC || 'cc',
+    '-std=c11',
+    '-Wall',
+    '-Wextra',
+    '-Werror',
+    '-pedantic',
+    '-I../../libraries/c',
+    '../../libraries/c/plankton.c',
+    'main.c',
+    '-o',
+    'app'
+  )
+  check('C', run('examples/c', './app'))
+
   copy('libraries/forth')
   copy('examples/forth/main.fs')
   check('Forth', run('examples/forth', 'gforth', 'main.fs'))

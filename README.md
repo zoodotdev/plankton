@@ -35,7 +35,7 @@ the line tool needing to know what the default was.
 
 ## Choose a native library
 
-**Write your application in TypeScript, Rust, Elm or Forth.** The native
+**Write your application in TypeScript, Rust, Elm, Forth or C.** The native
 libraries include their generated code. Native builds use their own toolchains.
 Application authors never need to install Lean or write a Lean program.
 
@@ -44,16 +44,17 @@ Application authors never need to install Lean or write a Lean program.
 | [TypeScript](libraries/typescript) | `@kittycad/plankton` ESM package with declarations, reactive registry and `@kittycad/plankton/ordered` | [main.ts](examples/typescript/main.ts) |
 | [Rust](libraries/rust) | `plankton-rust` crate with typed registry, signals, async lifecycle and ordered edits | [main.rs](examples/rust/src/main.rs) |
 | [Elm](libraries/elm) | `Plankton` and `Plankton.*` source modules for immutable registries and ordered edits | [Main.elm](examples/elm/src/Main.elm) |
+| [C](libraries/c) | C11 source, synchronous registry, dependency cleanup and persistent ordered edits | [main.c](examples/c/main.c) |
 | [Forth](libraries/forth) | `plankton.fs` for Gforth snapshots, ordered edits and ownership identities | [main.fs](examples/forth/main.fs) |
 
 These are local packages and source distributions. No registry download of
-Plankton is required. Platform capabilities vary. All four track resource lifetimes.
+Plankton is required. Platform capabilities vary. All five track resource lifetimes.
 TypeScript and Rust provide live registries. Elm returns effects from pure
-state transitions. Gforth runs synchronous hooks on snapshot publication.
+state transitions. Gforth and C run synchronous hooks on snapshot publication.
 
 ## Run an application
 
-The four linked applications exercise the same change in each language.
+The five linked applications exercise the same change in each language.
 Two features share a resource. Removing one keeps the resource alive.
 Removing the last one releases it.
 
@@ -88,6 +89,15 @@ as a path dependency. The application supplies its own async executor.
 
 Add `libraries/elm/src` to your application’s `source-directories`.
 The sample uses Node to print the Elm worker’s output.
+
+### C · C11 compiler
+
+```sh
+cc -std=c11 -Ilibraries/c examples/c/main.c libraries/c/plankton.c -o /tmp/notices
+/tmp/notices
+```
+
+Copy `libraries/c` into your project and include `plankton.h`.
 
 ### Forth · Gforth
 

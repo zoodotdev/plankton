@@ -1,3 +1,4 @@
+import CBackend
 import Forth
 import ChangeCases
 import TapePolicy
@@ -54,6 +55,7 @@ def main (args : List String) : IO Unit := do
   if args == ["--libraries"] then
     for (name, target) in [("typescript", Target.ts), ("rust", .rust), ("elm", .elm)] do
       generate (".lake/libraries/" ++ name ++ "/ordered") target
+    CBackend.library ".lake/libraries/c"
     return ← Forth.library ".lake/libraries/forth"
   let dir := ".lake/tape/"
   IO.FS.createDirAll dir
@@ -69,6 +71,7 @@ def main (args : List String) : IO Unit := do
     match name with
     | "typescript" => return ← generate (dir ++ name) .ts
     | "rust" => return ← generate (dir ++ name) .rust
+    | "c" => return ← CBackend.library (dir ++ name)
     | "forth" => return ← Forth.generate (dir ++ name) cases
     | "elm" => return ← generate (dir ++ name) .elm
     | _ => throw (IO.userError s!"No native emitter for {name}")
