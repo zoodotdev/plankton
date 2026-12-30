@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 output=../libraries/typescript/src/lifecycle.generated.ts
-lake build TypeScriptRuntime
+lake build TypeScriptRuntime ResourceOrder
 lake env lean --run GenerateLifecycle.lean > .lake/lifecycle.ts
 ../node_modules/.bin/biome format --stdin-file-path="$output" < .lake/lifecycle.ts > .lake/lifecycle.formatted.ts
 case "${1:-}" in

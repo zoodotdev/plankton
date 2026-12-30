@@ -9,8 +9,9 @@ for an executable example using `elm/json` for ports.
   `configure` and `replace` return a new registry on success. Retain the old
   registry on error. `collect` projects and combines contributions.
 - `Plankton.Lifecycle` adds resource effects to the same registry. Use
-  `Lifecycle.resource key start stop` as a dependency, and `Lifecycle.Local`
-  for ordinary state. Thread the result of `Lifecycle.configure` or
+  `Lifecycle.resource key start stop` for a leaf or
+  `Lifecycle.resourceWith key [ grid ] start stop` for a dependent resource.
+  Use `Lifecycle.Local` for ordinary state. Thread the result of `Lifecycle.configure` or
   `Lifecycle.replace` through successive publications and interpret the
   returned effects. Configure an empty list to shut down. Resource identity
   follows the stable key within this registry. Start effects follow

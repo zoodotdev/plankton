@@ -1,4 +1,5 @@
 import Lifecycle
+import ResourceOrder
 import Rust
 
 open Plankton.Machine
@@ -139,7 +140,7 @@ private def rustLifecycle (code : Script String) :=
           let acquired = draft.disposal_order()
             // A rejected lifetime cycle cannot satisfy all child edges.
             // Dependencies were acquired first, so unwind in reverse instead.
-            .unwrap_or_else(|_| draft.order.iter().rev().cloned().collect()).into_iter()
+            .unwrap_or_else(|_| draft.order.iter()" ++ ResourceOrder.traversal .rollback "" ".rev()" ++ ".cloned().collect()).into_iter()
             .filter(|key| " ++ filterBy .rollback "self.mounted.contains_key(key)" ++ ")
             .map(|key| draft.mounted[&key].instance.clone()).collect();
           return Settlement::Rollback {cause, acquired};

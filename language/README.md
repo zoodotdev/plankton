@@ -1054,8 +1054,27 @@ to the next. The managed registries await stop and disposal in sequence.
 The proof concerns scheduling. It cannot ensure that a callback succeeds,
 that a foreign runtime implements the model, or that an unrelated external
 handle stays valid. Elm emits starts in acquisition order and cleanup in
-reverse acquisition order. A rejected Elm draft emits no effects. Gforth
-currently supports only leaf resources, with no inter-resource edges.
+reverse acquisition order. Elm and Gforth reject invalid drafts before
+any effects run. Gforth hooks must complete synchronously without throwing.
+
+[ResourceOrder.lean](ResourceOrder.lean) specializes the lifecycle schedule
+to snapshot passes. `sameHooks` proves that the managed membership predicates
+select the same starts and stops as the ownership transition table. Elm
+walks planner output. Gforth walks declarations. TypeScript and Rust use
+the same traversal direction for fallback rollback when a lifetime cycle
+prevents planning. Their normal cleanup still orders dynamic child edges
+as well as dependencies. Independent siblings can differ in order.
+
+Gforth allocates fresh tokens and accepts only earlier dependencies in the
+same registry. `Registered.ready` proves this yields a dependency-first
+order. `Complete.add` preserves the cache invariant and `Complete.demand`
+proves that expanding registered roots includes every dependency.
+`replacement` then proves that at every cleanup prefix, each released
+resource’s direct and indirect consumers from the old graph have already
+been released. The proof models lists by membership for demand. Native
+pointer handling, duplicate elimination and callback behavior remain
+implementation obligations. The [Gforth diamond test](../targets/forth/ordered/check.fs)
+checks sharing, branch changes, invalid drafts and cross-registry rejection.
 
 Run `sh generate-lifecycle.sh` to regenerate. `sh check.sh` compares
 [128 Lean traces](GenerateLifetimes.lean) with the [TypeScript registry](conformance/lifecycle.ts).

@@ -31,8 +31,48 @@ variable closings
   app dispose-registry app dispose-registry
   openings @ 2 <> closings @ 2 <> or abort" wrong final cleanup" ;
 
+\ Start digits 1..4 follow registration. Stop digits 6..9 unwind it.
+variable events
+: record-event ( digit -- ) events @ 10 * + events ! ;
+: stop-grid 9 record-event ;
+: stop-left 8 record-event ;
+: stop-right 7 record-event ;
+: stop-top 6 record-event ;
+: start-grid 1 record-event ['] stop-grid ;
+: start-left 2 record-event ['] stop-left ;
+: start-right 3 record-event ['] stop-right ;
+: start-top 4 record-event ['] stop-top ;
+
+: check-resources ( -- )
+  0 events !
+  new-registry { app }
+  app ['] start-grid resource-factory { grid }
+  app grid singleton ['] start-left resource-with { lhs }
+  app grid singleton ['] start-right resource-with { rhs }
+  app rhs singleton lhs cons ['] start-top resource-with { both }
+  both singleton 0 factory { graph }
+  new-registry { other }
+  other grid singleton ['] start-left ['] resource-with catch
+    0= abort" foreign resource accepted" 2drop drop
+  other graph singleton ['] configure catch 0= abort" foreign group accepted" 2drop
+  app graph singleton graph cons configure
+  events @ 1234 <> abort" incorrect diamond startup"
+  app registry@ { old }
+  1 panels Normal sidebar 10 input singleton { rows }
+  app rhs singleton rows factory singleton 0 rows factory cons ['] configure catch
+    0= abort" duplicate handle accepted" 2drop
+  app registry@ old <> events @ 1234 <> or abort" failed draft changed live graph"
+  app rhs singleton 0 factory singleton configure
+  events @ 123468 <> abort" retained branch was released"
+  app lhs singleton 0 factory singleton configure
+  events @ 12346872 <> abort" replacement did not retire before starting"
+  app registry@ grid birth@ old grid birth@ <> abort" grid identity changed"
+  app dispose-registry app dispose-registry
+  events @ 1234687289 <> abort" grid must be released once, last" ;
+
 : check-example ( -- )
   check-ownership
+  check-resources
   initial 1 Normal 10 push-panel { original }
   original 2 High 20 push-panel { edited }
   edited remove-first { restored }

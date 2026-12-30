@@ -1,4 +1,5 @@
 import TypeScriptRuntime
+import ResourceOrder
 open Plankton.TypeScript Plankton.RuntimeIR
 
 open Plankton.Machine
@@ -52,7 +53,8 @@ private def order := block [
   disposal "Key" "mounted" "active" "complete"
     (block [guardIf "strict" (.raise "new Error('Cyclic Factory lifetimes')"), .assign "cyclic" "true", .exit ""])
     (block [.bind "value" "mounted.get(key)", guardIf "value" (.append "result" "value")]),
-  .exit "cyclic ? [...mounted.values()].reverse() : result"]
+  .exit ("cyclic ? " ++ Plankton.ResourceOrder.traversal .rollback
+    "[...mounted.values()]" "[...mounted.values()].reverse()" ++ " : result")]
 
 private def reconcile (code : Script Code) := block [
   .bind "{release}" "host", invoke "host.begin()",
