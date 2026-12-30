@@ -131,3 +131,21 @@ installation instructions. Keep the package license in sync with the root.
 The example lockfile records the local package version. Studio's older
 registry may unwind rejected cyclic drafts in a different order from the
 library's reverse acquisition cleanup.
+
+## Source provenance
+
+The first commit in this repository combined packages from three branches
+of [Zoo Design Studio](https://github.com/KittyCAD/modeling-app). Earlier
+commits remain in the Studio repository.
+
+| Source package | Source revision |
+| --- | --- |
+| `packages/plankton-lean` and `packages/plankton` | `441fe745ce6aac4b89c8868a0f5b04c9e55feec2` |
+| `packages/plankton-rust` | `745473aeb1363b6c3d52ae4b8e787211fc05a99b` |
+| `packages/plankton-elm` | `271813d389e828a3eb0306869af0a71195b7c5a3` |
+
+The Rust and Elm prototypes were adapted during extraction. The Lean
+package included a patch (`native/hosts.patch`) that replaced handwritten
+registry rules, including contribution selection and dependency traversal,
+with calls to code generated from Lean. Those changes are already included
+here. Building Plankton requires no Studio checkout or separate patch.

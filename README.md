@@ -142,14 +142,8 @@ research to specific decisions about ordering, resource lifetimes and reuse.
 
 ## Origins
 
-Extracted from Zoo Design Studio ([KittyCAD/modeling-app](https://github.com/KittyCAD/modeling-app))
-under the [MIT license](LICENSE). The standalone history starts with a snapshot.
+Plankton began in [Zoo Design Studio](https://github.com/KittyCAD/modeling-app)
+to help developers build a modular, extensible application. It moved to this
+standalone repository under the [MIT license](LICENSE).
 
-| Source package | Source revision |
-| --- | --- |
-| `packages/plankton-lean` and `packages/plankton` | `441fe745ce6aac4b89c8868a0f5b04c9e55feec2` |
-| `packages/plankton-rust` | `745473aeb1363b6c3d52ae4b8e787211fc05a99b` |
-| `packages/plankton-elm` | `271813d389e828a3eb0306869af0a71195b7c5a3` |
-
-The two native registries include the language snapshot’s host patch.
-Builds use only files from this repository and their declared dependencies.
+See [source provenance](CONTRIBUTING.md#source-provenance) for the original revisions.
