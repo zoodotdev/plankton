@@ -4,7 +4,7 @@
   "type": "module",
   "dependencies": {
     "@preact/signals-core": "1.14.4",
-    "plankton": "file:../../libraries/typescript"
+    "@kittycad/plankton": "file:../../libraries/typescript"
   },
   "devDependencies": {
     "typescript": "7.0.2"

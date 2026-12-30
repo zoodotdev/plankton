@@ -5,9 +5,9 @@ import {
   type Factory,
   factory,
   type Scope,
-} from 'plankton'
+} from '@kittycad/plankton'
 
-export { contribute, provide, service, slot } from 'plankton'
+export { contribute, provide, service, slot } from '@kittycad/plankton'
 
 export const facet = <I, O>(
   name: string,

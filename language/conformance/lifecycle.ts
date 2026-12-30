@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { contribute, Facet, factory, Registry, slot } from '@kittycad/plankton'
 import { effect } from '@preact/signals-core'
-import { contribute, Facet, factory, Registry, slot } from 'plankton'
 
 interface Case {
   old: number[]

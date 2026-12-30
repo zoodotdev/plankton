@@ -32,7 +32,7 @@ use Python 3.9 or newer to measure child process memory.
 | Command | Scope |
 | --- | --- |
 | `npm run build` | Build the TypeScript package and declarations |
-| `npm run check:zds -- ../zds` | Test a packed workspace replacement in [Studio](libraries/typescript/README.md#zoo-design-studio). Append `--compiled` for ESM and declarations. |
+| `npm run check:zds -- ../zds` | Test a packed workspace replacement in [Studio](#npm-release-candidate). Append `--compiled` for ESM and declarations. |
 | `npm run apps` | Run all four isolated native applications |
 | `npm run generate` | Refresh reusable library sources |
 | `npm run check:generated` | Detect library drift without updating files |
@@ -68,3 +68,29 @@ peak RSS and median microseconds per workload. The scaling check is a smoke test
 large regressions. Absolute timings vary with machine load. Investigate a
 failure using the attached inputs, expected frames and actual output before
 changing any budget.
+
+
+## npm release candidate
+
+Only the TypeScript workspace ships on npm. Keep the repository root private.
+Use Node 24 and a clean checkout of the intended commit.
+
+1. Run `npm ci`, `npm test` and `npm run apps`. The native client job checks
+   the archive's contents, license, declarations and three entry points.
+2. Run `npm run check:zds -- ../zds --compiled` with Studio dependencies
+   and Wasm assets installed. This checks the packed ESM and declarations
+   under Studio's existing `plankton` import name. The optional source mode
+   without `--compiled` adds local library sources for white-box tests.
+3. Run `npm pack --workspace @kittycad/plankton --json`. Review the file list
+   and integrity value. The archive should contain dist, README, LICENSE and
+   the manifest. No Lean sources or consumer build scripts are required.
+4. Check that CI passed for the exact commit and confirm npm scope access
+   and approval for public distribution. The release candidate uses the
+   `next` tag. Publication is a separate manual decision. No workflow
+   publishes on push or tag.
+
+For a version change, update the workspace manifest, both lockfiles, and
+installation instructions. Keep the package license in sync with the root.
+The example lockfile records the local package version. Studio's older
+registry may unwind rejected cyclic drafts in a different order from the
+library's reverse acquisition cleanup.

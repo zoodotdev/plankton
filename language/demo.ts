@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { Registry } from 'plankton'
+import { Registry } from '@kittycad/plankton'
 import { p_app, p_editing, p_loud, p_quiet, p_sidebar } from './generated'
 import { frames, lifetime } from './host'
 

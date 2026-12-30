@@ -41,7 +41,7 @@ function checkExports(incumbent, candidate) {
   )
   const entries = Object.entries(incumbent.exports).map(([name, source]) => [
     join(original, source),
-    join(target, source),
+    ...(compiled ? [] : [join(target, source)]),
     join(target, candidate.exports[name].types),
   ])
   const program = ts.createProgram(entries.flat(), {
@@ -88,7 +88,14 @@ function checkExports(incumbent, candidate) {
 try {
   const pack = execFileSync(
     'npm',
-    ['pack', '--silent', '--workspace', 'plankton', '--pack-destination', work],
+    [
+      'pack',
+      '--silent',
+      '--workspace',
+      '@kittycad/plankton',
+      '--pack-destination',
+      work,
+    ],
     { cwd: root, encoding: 'utf8' }
   )
     .trim()
@@ -99,9 +106,16 @@ try {
   const manifest = (dir) =>
     JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
   const candidate = manifest(target)
-  assert.equal(candidate.name, 'plankton')
+  assert.equal(candidate.name, '@kittycad/plankton')
   for (const path of Object.keys(manifest(original).exports)) {
     assert.ok(Object.hasOwn(candidate.exports, path), path)
+  }
+  if (!compiled) {
+    // Source-mode white-box checks only. The distribution contains dist alone.
+    cpSync(join(root, 'libraries/typescript/src'), join(target, 'src'), {
+      recursive: true,
+      filter: (file) => !/\.(test|spec)\.tsx?$/.test(file),
+    })
   }
   checkExports(manifest(original), candidate)
   for (const file of readdirSync(studio)) {
@@ -127,7 +141,6 @@ try {
     const config = JSON.parse(readFileSync(configPath, 'utf8'))
     delete config.compilerOptions.paths.plankton
     writeFileSync(configPath, JSON.stringify(config))
-    rmSync(join(target, 'src'), { recursive: true })
   } else {
     for (const file of readdirSync(join(original, 'src'), {
       recursive: true,

@@ -5,14 +5,25 @@ services to one application. A Registry assembles those contributions, manages
 resources created by features, and lets parts of the application be replaced at
 runtime.
 
-From the repository root, run `npm ci` and `npm pack --workspace plankton`.
-Install the resulting tarball in another Node project to use the ESM package
-and declarations. See the [noticeboard application](../../examples/typescript/main.ts).
+## Installation
 
-For design guidance and checks, see [CONTRIBUTING.md](CONTRIBUTING.md).
+This ESM package includes TypeScript declarations. Applications need no Lean
+toolchain. Install the release candidate and its reactive peer together once
+the candidate is published.
+
+```sh
+npm install @kittycad/plankton@0.1.0-rc.1 @preact/signals-core@^1.14.4
+```
+
+To preview a local build, run `npm ci` and
+`npm pack --workspace @kittycad/plankton` in the repository root and install
+the resulting tarball in your project. Use a single copy of Plankton and
+Signals so registries, tokens and observations share their identities.
+
+## First registry
 
 ```ts
-import { Registry, Facet, contribute, slot } from 'plankton'
+import { Registry, Facet, contribute, slot } from '@kittycad/plankton'
 
 const panels = new Facet('panels', (values: readonly string[]) => values)
 const sidebar = slot([contribute(panels, () => 'outline')], 'sidebar')
@@ -23,47 +34,23 @@ registry.get(panels) // ['search']
 await registry.dispose()
 ```
 
-## Zoo Design Studio
+## Entry points
 
-The npm archive supports two ways of resolving the same public API.
-Studio's workspace aliases use `src/index.ts` and
-`src/examples/document-workspace.ts`. Normal npm consumers use the ESM
-and declaration files under `dist`. Keep all callers on one resolution
-path so they share class identities and service tokens. Install
-`@preact/signals-core@^1.14.4` in the host, as Studio already does.
-This peer dependency keeps React and Plankton on the same reactive graph.
+- `@kittycad/plankton` exports the registry and composition primitives.
+- `@kittycad/plankton/examples/document-workspace` exports a runnable
+  workspace example. Call `openWorkspace()` and dispose the returned registry.
+- `@kittycad/plankton/ordered` exposes the ordered change interpreter.
 
-To exercise the archive against a trusted local Studio checkout, use
-Node 24 with dependencies installed in both repositories and Studio's
-usual Wasm artifacts built. From the Plankton repository root, run
-
-```sh
-npm run check:zds -- ../zds
-npm run check:zds -- ../zds --compiled
-```
-
-[The check](../../tools/check-zds.mjs) creates a temporary workspace and
-links the host dependencies. It checks the public type and value names of
-both Studio entry points, runs Studio's typecheck and runs the application
-tests that directly import Plankton. The default mode keeps Studio's
-aliases and original package tests, including their relative imports.
-Compiled mode removes the source directory and the temporary TypeScript
-alias to exercise the ordinary package boundary. Neither command replaces
-the package in the supplied checkout.
-
-These checks cover current callers and tested behavior. Rejected cyclic
-drafts are one edge case where exact callback order can differ. Plankton
-unwinds those drafts in reverse acquisition order to keep captured
-dependencies alive. Studio's older traversal skips a back edge instead.
-A cyclic draft has no order satisfying every lifetime constraint.
+The TypeScript library uses policy, planning and lifecycle code generated
+from Lean. Proofs concern the reference models. Conformance tests compare
+the library with those models on finite examples.
 
 ## Shared dependencies
 
 Use one registry and reuse the same factory definition in each consumer's
 dependencies. Plankton retains the instance while any consumer needs it,
 including through atomic replacement. The last removal runs cleanup.
-Separate registries have independent lifetimes. See the
-[solar feed](../../README.md#one-registry-two-consumers).
+Separate registries have independent lifetimes.
 
 ## Primitives
 
@@ -166,7 +153,7 @@ exports are injected directly. Exports are private construction inputs until the
 complete graph commits; they do not require Service tokens or early publication.
 
 ```ts
-import { factory } from 'plankton'
+import { factory } from '@kittycad/plankton'
 
 const files = factory({
   create: () => ({ exports: { read: (path: string) => path.length } }),
@@ -249,7 +236,7 @@ example, placing a constructor dependency in the consumer's children
 requires both instances to release first. In that case rollback uses
 reverse acquisition order for the draft, preserving constructor dependencies
 even when child ordering cannot be satisfied. See the
-[cleanup proof](../../language/README.md#cleanup-across-resources).
+cleanup proof in the Lean model.
 
 ## Helper functions
 
@@ -269,12 +256,3 @@ values remain owned by the service.
 | `createPlugin(spec)` | Register metadata in `plugins` and provide a controller exposing `active`, `enable`, `disable`, and `toggle`. Metadata and controls remain when content is disabled. |
 | `plan(items)` | Order dependencies, flatten groups, and reject cycles without calling `create`. |
 | `formatPath(path)` | Format an `ItemPath` for diagnostics. |
-
-## Package layout
-
-- `src/algebra.ts`: Facets, Services, Bindings, Factories, and authoring helpers.
-- `src/planner.ts` and `src/path.ts`: declared dependencies and structured paths.
-- `src/registry.ts`: acquisition, publication, replacement, diagnostics, and cleanup.
-- `src/plugins.ts`: metadata and toggle controllers composed from the primitives.
-- `src/examples/document-workspace.ts`: a document model shared by a live title,
-  replaceable sidebar panels, and an independently toggled outline plugin.

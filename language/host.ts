@@ -1,5 +1,5 @@
+import type { Signal } from '@kittycad/plankton'
 import { effect, signal } from '@preact/signals-core'
-import type { Signal } from 'plankton'
 
 export type Panel = string
 export type Panels = readonly Panel[]

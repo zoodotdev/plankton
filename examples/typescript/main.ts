@@ -1,4 +1,4 @@
-import { contribute, Facet, factory, Registry, slot } from 'plankton'
+import { contribute, Facet, factory, Registry, slot } from '@kittycad/plankton'
 
 const notices = new Facet('notices', (items: readonly string[]) => items)
 const grid = factory({

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { Registry } from 'plankton'
+import { Registry } from '@kittycad/plankton'
 import * as onChange from '../.lake/platform'
 import * as startup from '../.lake/preact'
 import * as captured from '../preact'

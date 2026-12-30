@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { DependencyCycleError, type Factory, plan } from 'plankton'
+import { DependencyCycleError, type Factory, plan } from '@kittycad/plankton'
 import { configure } from '../snapshot/driver.generated'
 import { type Mount, Owner } from '../snapshot/runtime'
 import { type Factory as PulseFactory, Registry } from '../tiny/platform'

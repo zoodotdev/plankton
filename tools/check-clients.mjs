@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 
@@ -60,7 +67,7 @@ try {
     'pack',
     '--silent',
     '--workspace',
-    'plankton',
+    '@kittycad/plankton',
     '--pack-destination',
     work
   )
@@ -77,6 +84,36 @@ try {
     '-C',
     'libraries/typescript'
   )
+  // Inspect exactly what an npm consumer receives before running the app.
+  const unpacked = join(work, 'libraries/typescript')
+  const pkg = JSON.parse(readFileSync(join(unpacked, 'package.json'), 'utf8'))
+  assert.equal(pkg.name, '@kittycad/plankton')
+  assert.equal(pkg.private, undefined)
+  assert.equal(pkg.publishConfig.access, 'public')
+  assert.deepEqual(readdirSync(unpacked).sort(), [
+    'LICENSE',
+    'README.md',
+    'dist',
+    'package.json',
+  ])
+  assert.equal(
+    readFileSync(join(unpacked, 'LICENSE'), 'utf8'),
+    readFileSync(join(root, 'LICENSE'), 'utf8')
+  )
+  for (const file of readdirSync(join(unpacked, 'dist'), {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (file.isFile()) {
+      assert.match(file.name, /^(?!.*\.(?:test|spec)\.).+\.(?:js|d\.ts)$/)
+    }
+  }
+  for (const entry of Object.values(pkg.exports)) {
+    for (const path of [entry.import, entry.types]) {
+      assert.ok(existsSync(join(unpacked, path)), path)
+    }
+  }
+  console.log('Verified npm archive', archive)
   for (const file of [
     'package.json',
     'package-lock.json',
@@ -99,7 +136,12 @@ try {
     '--input-type=module',
     '-e',
     `
-    import { empty, execute, Tape } from 'plankton/ordered'
+    import { Registry } from '@kittycad/plankton'
+    import { openWorkspace } from '@kittycad/plankton/examples/document-workspace'
+    const workspace = await openWorkspace()
+    if (!(workspace instanceof Registry)) throw Error('Registry identity mismatch')
+    await workspace.dispose()
+    import { empty, execute, Tape } from '@kittycad/plankton/ordered'
     if (execute(empty(), [])[0].revision !== 1 || Tape.from([42]).get(0) !== 42)
       throw Error('Invalid ordered exports')
   `

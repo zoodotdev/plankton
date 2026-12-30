@@ -117,4 +117,4 @@ measure('snapshot/platform.ts', [
   'snapshot/driver.generated.ts',
 ])
 // The application imports Registry directly from the package for this profile.
-measure('preact.ts', null, 'export {Registry} from "plankton"')
+measure('preact.ts', null, 'export {Registry} from "@kittycad/plankton"')

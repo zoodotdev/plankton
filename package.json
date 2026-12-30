@@ -6,7 +6,7 @@
     "libraries/typescript"
   ],
   "scripts": {
-    "build": "npm run build --workspace plankton",
+    "build": "npm run build --workspace @kittycad/plankton",
     "generate": "sh language/generate-libraries.sh",
     "check:generated": "sh language/generate-libraries.sh --check",
     "check:zds": "node tools/check-zds.mjs",

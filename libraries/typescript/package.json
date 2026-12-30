@@ -1,7 +1,6 @@
 {
-  "name": "plankton",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@kittycad/plankton",
+  "version": "0.1.0-rc.1",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -20,11 +19,7 @@
     }
   },
   "files": [
-    "dist",
-    "src/*.ts",
-    "src/examples/document-workspace.ts",
-    "!src/*.test.ts",
-    "!src/*.spec.ts"
+    "dist"
   ],
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist', {recursive:true,force:true})\" && tsc -p tsconfig.json",
@@ -36,5 +31,15 @@
   "devDependencies": {
     "typescript": "7.0.2"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "description": "Compose typed extensions, reactive contributions and shared resource lifetimes in TypeScript.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zoodotdev/plankton.git",
+    "directory": "libraries/typescript"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
+  }
 }

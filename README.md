@@ -77,7 +77,7 @@ Application authors never need to install Lean or write a Lean program.
 
 | Library | What to use | Handwritten application |
 | --- | --- | --- |
-| [TypeScript](libraries/typescript) | `plankton` ESM package with declarations, reactive registry and `plankton/ordered` | [main.ts](examples/typescript/main.ts) |
+| [TypeScript](libraries/typescript) | `@kittycad/plankton` ESM package with declarations, reactive registry and `@kittycad/plankton/ordered` | [main.ts](examples/typescript/main.ts) |
 | [Rust](libraries/rust) | `plankton-rust` crate with typed registry, signals, async lifecycle and ordered edits | [main.rs](examples/rust/src/main.rs) |
 | [Elm](libraries/elm) | `Plankton` and `Plankton.*` source modules for immutable registries and ordered edits | [Main.elm](examples/elm/src/Main.elm) |
 | [Forth](libraries/forth) | `plankton.fs` for Gforth snapshots, ordered edits and ownership identities | [main.fs](examples/forth/main.fs) |
@@ -122,7 +122,7 @@ host. Gforth configures groups of owner and contribution rows in one batch.
 Here is the TypeScript application.
 
 ```ts
-import { contribute, Facet, factory, Registry, slot } from 'plankton'
+import { contribute, Facet, factory, Registry, slot } from '@kittycad/plankton'
 
 const notices = new Facet('notices', (items: readonly string[]) => items)
 const grid = factory({
@@ -201,10 +201,9 @@ npm run build
 (cd examples/typescript && npm ci && npm start)
 ```
 
-To take the library to another project, run `npm pack --workspace plankton`
+To take the library to another project, run `npm pack --workspace @kittycad/plankton`
 after `npm ci` and install the resulting tarball there. Applications share
-one `@preact/signals-core` instance with Plankton. The archive also includes
-the source paths used by [Zoo Design Studio](libraries/typescript/README.md#zoo-design-studio).
+one `@preact/signals-core` instance with Plankton. See the [npm release checklist](CONTRIBUTING.md#npm-release-candidate) for packaging and Studio checks.
 
 ### Rust · Cargo and Rust 1.88 or newer
 

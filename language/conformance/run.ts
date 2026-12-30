@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { effect, signal } from '@preact/signals-core'
 import {
   contribute,
   Facet,
@@ -9,7 +8,8 @@ import {
   Registry,
   service,
   slot,
-} from 'plankton'
+} from '@kittycad/plankton'
+import { effect, signal } from '@preact/signals-core'
 
 type Input = { rank: number; key: string | null; value: number }
 type Step = {

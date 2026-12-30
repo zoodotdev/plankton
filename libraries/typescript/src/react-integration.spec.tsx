@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 
-import { signal } from '@preact/signals-core'
-import { useSignals } from '@preact/signals-react/runtime'
-import { act, fireEvent, render, screen } from '@testing-library/react'
 import {
   contribute,
   createPlugin,
@@ -13,7 +10,10 @@ import {
   Registry,
   type Signal,
   service,
-} from 'plankton'
+} from '@kittycad/plankton'
+import { signal } from '@preact/signals-core'
+import { useSignals } from '@preact/signals-react/runtime'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { factory } from './algebra'
 

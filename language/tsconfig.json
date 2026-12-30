@@ -7,7 +7,7 @@
     "moduleResolution": "bundler",
     "module": "esnext",
     "types": ["node"],
-    "paths": { "plankton": ["../libraries/typescript/src/index.ts"] }
+    "paths": { "@kittycad/plankton": ["../libraries/typescript/src/index.ts"] }
   },
   "files": ["demo.ts", "conformance/run.ts", "conformance/planner.ts", "conformance/lifecycle.ts", "snapshot/demo.ts", "snapshot/check.ts", "tiny/demo.ts", "tiny/check.ts", "tracked/demo.ts", "sampled/demo.ts", "conformance/composed.ts", "scoped/demo.ts", "refresh/demo.ts", "conformance/scopes.ts", "conformance/shared.ts", "conformance/sessions.ts", "conformance/native-trace.ts"]
 }
