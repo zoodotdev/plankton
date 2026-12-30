@@ -184,7 +184,16 @@ interface Checkpoint {
   selected: ReadonlyMap<Key, Extension>
   active: ReadonlyMap<Key, ItemPath>
   rest: Continuation[]
-  suffix?: { rows: readonly AcquiredRow[]; reads: ReadonlySet<Key> }
+  suffix?: Suffix
+}
+
+// The prefix fixes every answer except those supplied by the branch.
+// Store winners only for branch keys the suffix actually consulted.
+// Membership here also records that the key was already seen.
+interface Suffix {
+  rows: readonly AcquiredRow[]
+  reads: ReadonlySet<Key>
+  overlap?: ReadonlyMap<Key, Extension>
 }
 
 // Roots win selection before constructors reveal children. Preserve those
@@ -576,10 +585,7 @@ export class Registry implements ScopeHost {
         replay(cached.prefix, true)
         visit(replacement.items, cached.path, cached.origin)
         const tail = cached.suffix
-        if (
-          tail &&
-          !intersects(cached.prefix.length, debugItems.length, tail.reads)
-        ) {
+        if (tail && agrees(cached.prefix.length, tail)) {
           replay(tail.rows, false)
           return
         }
@@ -589,26 +595,46 @@ export class Registry implements ScopeHost {
           runEntries(step.entries, step.parent, step.owner)
         }
       }
-      // A new occurrence may shadow a later definition, or make a later
-      // owner depend on the branch. Only cache a suffix independent of it.
       const reads = selected.reads
       if (checkpoint && reads) {
+        selected.reads = undefined
+        let overlap: Map<Key, Extension> | undefined
+        for (let i = checkpoint.prefix.length; i < suffixStart; i++) {
+          const key = debugItems[i].key
+          if (!reads.has(key)) {
+            continue
+          }
+          // Planning cannot overwrite a winner with a different definition.
+          // A retained instance may predate this selection, so use the plan.
+          const winner = selected.get(key)
+          if (winner === undefined) {
+            throw new Error('Missing branch selection')
+          }
+          overlap ??= new Map()
+          overlap.set(key, winner)
+        }
         checkpoint = {
           ...checkpoint,
-          suffix: intersects(checkpoint.prefix.length, suffixStart, reads)
-            ? undefined
-            : { rows: debugItems.slice(suffixStart), reads },
+          suffix: { rows: debugItems.slice(suffixStart), reads, overlap },
         }
       }
     }
 
-    function intersects(start: number, end: number, keys: ReadonlySet<Key>) {
-      for (let i = start; i < end; i++) {
-        if (keys.has(debugItems[i].key)) {
-          return true
+    // Each key emits at most one row. Count matches to detect removals
+    // without scanning all the suffix reads on every replacement.
+    function agrees(start: number, tail: Suffix) {
+      let matched = 0
+      for (let i = start; i < debugItems.length; i++) {
+        const key = debugItems[i].key
+        if (!tail.reads.has(key)) {
+          continue
         }
+        if (!tail.overlap || tail.overlap.get(key) !== selected.get(key)) {
+          return false
+        }
+        matched++
       }
-      return false
+      return matched === (tail.overlap?.size ?? 0)
     }
 
     return reconcile(wasMounted, next, {

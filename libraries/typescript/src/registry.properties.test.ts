@@ -1,8 +1,14 @@
-import { factory } from './algebra'
 import { computed, signal } from '@preact/signals-core'
 import fc from 'fast-check'
 import { expect, it } from 'vitest'
-import { contribute, Facet, provide, type Factory, service } from './algebra'
+import {
+  contribute,
+  Facet,
+  type Factory,
+  factory,
+  provide,
+  service,
+} from './algebra'
 import { Registry } from './registry'
 
 const runs = { numRuns: 150 }
@@ -78,8 +84,11 @@ it('preserves owners and surviving children through generated replacement histor
           const previousValues = new Map(
             observed.value.map((value) => [value.id, value])
           )
-          for (const id of selected)
-            if (!previous.includes(id)) expectedAcquisitions[id]++
+          for (const id of selected) {
+            if (!previous.includes(id)) {
+              expectedAcquisitions[id]++
+            }
+          }
           for (const id of [...previous].reverse()) {
             if (!selected.includes(id)) {
               expectedDisposals[id]++
@@ -90,8 +99,9 @@ it('preserves owners and surviving children through generated replacement histor
           await reconciler.replace(owner, [selection.map((id) => children[id])])
           expect(observed.value.map((value) => value.id)).toEqual(selected)
           for (const value of observed.value) {
-            if (previousValues.has(value.id))
+            if (previousValues.has(value.id)) {
               expect(value).toBe(previousValues.get(value.id))
+            }
           }
           expect(acquisitions).toEqual(expectedAcquisitions)
           expect(disposals).toEqual(expectedDisposals)
@@ -270,8 +280,9 @@ it('commits mixed Facet types together, isolates registries, and discards failed
             await first.configure(items)
             expected = { numbers: change.numbers, strings: change.strings }
             // No subscriber may see numbers from one graph and strings from another.
-            for (const value of published.slice(publicationCount))
+            for (const value of published.slice(publicationCount)) {
               expect(value).toEqual(expected)
+            }
           }
           expect(combined.value).toEqual(expected)
           expect(second.observe(numbers).value).toEqual([42])
@@ -283,6 +294,47 @@ it('commits mixed Facet types together, isolates registries, and discards failed
         expect(second.observe(strings).value).toEqual(['other registry'])
         unsubscribe()
         await second.configure([])
+      }
+    ),
+    runs
+  )
+})
+
+it('matches fresh traversal when shared branch keys move, disappear or change winner', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(fc.subarray([0, 1, 2, 3, 4, 5]), {
+        minLength: 2,
+        maxLength: 10,
+      }),
+      async (edits) => {
+        const values = new Facet('values', (xs: readonly number[]) => xs)
+        const children = Array.from({ length: 6 }, (_, i) =>
+          factory({
+            key: String(i % 3),
+            create: () => ({ items: [contribute(values, () => i % 3)] }),
+          })
+        )
+        const body = factory({ create: () => ({ items: [] }) })
+        const later = factory({
+          create: () => ({
+            items: [contribute(values, () => -1), children.slice(0, 2)],
+          }),
+        })
+        const roots = [[body], later]
+        const cached = new Registry()
+        const full = new Registry()
+        await cached.configure(roots)
+        await full.configure(roots)
+        for (const ids of edits) {
+          const branch = ids.map((i) => children[i])
+          await full.configure(roots)
+          await full.replace(body, branch)
+          await cached.replace(body, branch)
+          expect(cached.get(values)).toEqual(full.get(values))
+        }
+        await cached.dispose()
+        await full.dispose()
       }
     ),
     runs

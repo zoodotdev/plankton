@@ -278,3 +278,55 @@ it('keeps the published checkpoint when a replayed suffix rejects a draft', asyn
   await app.dispose()
   expect(stops).toBe(2)
 })
+
+it('replays across stable overlaps but resumes on a different winner or removal', async () => {
+  const registry = new Registry()
+  const body = slot([], 'body')
+  const facet = new Facet('labels', (xs: readonly string[]) => xs)
+  const shared = slot([], 'shared')
+  const alternate = slot([], 'shared')
+  let probes = 0
+  const later: Factory = {
+    get dependencies() {
+      probes++
+      return {}
+    },
+    create: () => ({ items: [shared, contribute(facet, () => 'later')] }),
+  }
+  await registry.configure([[body], later])
+  await registry.replace(body, [shared])
+  probes = 0
+  await registry.replace(body, [contribute(facet, () => 'new'), shared])
+  expect(registry.get(facet)).toEqual(['new', 'later'])
+  expect(probes).toBe(0)
+  await registry.replace(body, [alternate])
+  expect(probes).toBeGreaterThan(0)
+  probes = 0
+  await registry.replace(body, [alternate])
+  expect(probes).toBe(0)
+  await registry.replace(body, [])
+  expect(probes).toBeGreaterThan(0)
+  expect(registry.get(facet)).toEqual(['later'])
+  await registry.dispose()
+})
+
+it('detects a cycle unmasked by removing a shared winner and recovers on retry', async () => {
+  const registry = new Registry()
+  const winner = slot([], 'key')
+  const body = slot([winner])
+  const hidden: Factory = {
+    key: 'key',
+    get dependencies() {
+      return { self: hidden }
+    },
+    create: () => ({}),
+  }
+  await registry.configure([[body], slot([hidden])])
+  await registry.replace(body, [winner])
+  await registry.replace(body, [winner])
+  await expect(registry.replace(body, [])).rejects.toThrow(
+    'Cyclic item dependency'
+  )
+  await registry.replace(body, [winner])
+  await registry.dispose()
+})
