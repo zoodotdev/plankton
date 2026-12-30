@@ -1,81 +1,151 @@
 # Plankton
 
-Plankton is an experimental language for composing extensions that share
-resources. Write a program in Lean, check its requirements against a platform,
-and generate workspace code for TypeScript, Rust or Elm. The ordered
-interpreter also runs on [Forth](targets/forth).
+Plankton is a family of libraries for composing application extensions.
+A **facet** collects contributions, a **service** selects a provider, and a
+**factory** manages an instance and its dependencies.
 
-```lean
-import PlanktonPrelude
-open Plankton
+**Write your application in TypeScript, Rust, Elm or Forth.** The native
+libraries include their generated code. Native builds use their own toolchains.
+Application authors never need to install Lean or write a Lean program.
 
-def workspace := plankton% {
-  Σ panels : Panel via Prelude.collect
-  ★ editing : Document
+| Library | What to use | Handwritten application |
+| --- | --- | --- |
+| [TypeScript](libraries/typescript) | `plankton` ESM package with declarations, reactive registry and `plankton/ordered` | [main.ts](examples/typescript/main.ts) |
+| [Rust](libraries/rust) | `plankton-rust` crate with typed registry, signals, async lifecycle and ordered edits | [main.rs](examples/rust/src/main.rs) |
+| [Elm](libraries/elm) | `Plankton` and `Plankton.*` source modules for immutable registries and ordered edits | [Main.elm](examples/elm/src/Main.elm) |
+| [Forth](libraries/forth) | `plankton.fs` for Gforth snapshots, ordered edits and ownership identities | [main.fs](examples/forth/main.fs) |
 
-  ⚙ paper : Document := openDoc()
-    [self ↦ editing]
+These are local packages and source distributions. No registry download of
+Plankton is required. Platform capabilities vary. Forth currently supports
+the snapshot interpreter only. Elm manages pure state. Live subscriptions
+and external resource cleanup are available through the TypeScript and Rust
+registries.
 
-  ⚙ editor : View := attach(paper)
-    ∿ paint(panels)
-    [panels ← page]
+## Run an application
 
-  ≡ app [editor]
+Each example starts with a Help panel. Enabling an outline contributes a
+higher-priority panel under the same key. Removing it reveals Help again.
+All four programs print the same three lines.
+
+```text
+Help
+Outline
+Help
+```
+
+Here is the TypeScript application’s core loop.
+
+```ts
+import { contribute, Facet, Registry } from 'plankton'
+
+const panels = new Facet('panels', (items: readonly string[]) => items)
+const help = contribute(panels, () => 'Help', { key: 'sidebar' })
+const outline = contribute(panels, () => 'Outline', {
+  key: 'sidebar',
+  precedence: 'high',
+})
+
+const app = new Registry()
+try {
+  for (const extensions of [[help], [help, outline], [help]]) {
+    await app.configure(extensions)
+    console.log(app.get(panels).join(', '))
+  }
+} finally {
+  await app.dispose()
 }
 ```
 
-The editor needs a document. The dependency on `paper` determines acquisition
-order. The paper publishes its document through `editing`. The editor adds a
-page to the panel collection and observes it after publication. The host
-supplies `openDoc`, `attach`, `page` and `paint`.
+Run any one of the following from the repository root.
 
-[The complete workspace](language/Workspace.lean) adds a replaceable sidebar.
-It includes an ASCII spelling that Lean proves is the same program.
-
-## Run it
-
-Use Node 24 with npm, [elan](https://github.com/leanprover/elan), and stable
-Rust with Cargo and rustfmt (Rust 1.88 or newer). The workspace pins Elm 0.19.1
-and TypeScript. Install Gforth for the full suite (`brew install gforth` or
-`sudo apt-get install gforth`). Lake selects [the Lean version](language/lean-toolchain).
-Initial setup needs network access for uncached toolchains and packages.
+### TypeScript · Node 24 and npm
 
 ```sh
 npm ci
-npm test
-npm run bench
+npm run build
+(cd examples/typescript && npm ci && npm start)
 ```
 
-For a smaller first run, `npm run verify -- typescript` checks just the
-ordered interpreter with Node and Lean. To print a generated workspace, run
-`cd language && lake build && lake env lean --run Main.lean ts-tiny`.
+To take the library to another project, run `npm pack --workspace plankton`
+after `npm ci` and install the resulting tarball there.
 
-## Explore
+### Rust · Cargo and Rust 1.88 or newer
 
-| Question | Start here |
-| --- | --- |
-| How does the language work? | [Language guide](language/README.md) · [Syntax](language/Plankton.lean) · [Prelude](language/PlanktonPrelude.lean) |
-| What does the application require? | [Interfaces](language/Interface.lean) · [Portability](language/Portability.lean) |
-| Does order have to be global? | [Facet-local model](language/README.md#facet-local-order-and-ownership) · [Equivalence proofs](language/LocalEquivalence.lean) |
-| What survives a change? | [Positional transactions](language/Change.lean) · [Stable ordering](language/StableOrder.lean) · [Complexity](language/Complexity.lean) |
-| How do the runtimes differ? | [TypeScript](targets/typescript) · [Rust](targets/rust) · [Elm](targets/elm) · [Forth](targets/forth) |
-| How can another language join? | [Contributing](CONTRIBUTING.md) · [Driver protocol](docs/targets.md) |
-| What remains open? | [Q001 · Incremental aggregation](docs/questions/001-incremental-aggregation.md) |
+```sh
+cargo run --locked --manifest-path examples/rust/Cargo.toml
+```
 
-A **target** chooses a programming language and representation. A **platform**
-chooses facilities such as storage, scheduling and ownership. Several
-platforms can share one target. For example, TypeScript can run the same
-workspace on Preact Signals, Tiny Pulse or a snapshot platform. A program
-that requires live subscriptions rules out a snapshot-only platform.
+The [example manifest](examples/rust/Cargo.toml) shows how to use the crate
+as a path dependency. The application supplies its own async executor.
 
-## What passes mean
+### Elm · Elm 0.19.1 and Node
 
-Lean checks theorems about the models. The integration suite generates code,
-runs real hosts, checks laws and exercises unsupported combinations. The
-[workflow](.github/workflows/verify.yml) also checks each registered ordered
-interpreter against every reference observation and records scaling results.
-This provides finite evidence about foreign code. It measures behavioral
-coverage and leaves source-line coverage unmeasured.
+```sh
+(cd examples/elm && elm make src/Main.elm --optimize --output=main.js && node run.cjs)
+```
+
+Add `libraries/elm/src` to your application’s `source-directories`.
+The sample uses Node to print the Elm worker’s output.
+
+### Forth · Gforth
+
+```sh
+gforth examples/forth/main.fs
+```
+
+Load `libraries/forth/plankton.fs` once from your own program. The current
+implementation targets 64-bit Gforth and uses a fixed arena.
+
+### Check all four
+
+With Node 24, npm, Rust, Cargo and Gforth installed, run `npm ci` followed by
+`npm run apps`. npm supplies the Elm compiler. The [client check](tools/check-clients.mjs)
+builds in a fresh directory, excludes Lean tools from the search path and
+compares every output with the expected three lines. The corresponding
+[CI job](.github/workflows/verify.yml) checks out only the native inputs and tools.
+
+## For maintainers
+
+[Lean](language) defines reference semantics and proves properties of the
+models. `npm run generate` regenerates the checked-in library code, including
+selection and lifecycle decisions, from those definitions. Handwritten native
+code supplies the public APIs and platform operations. `npm run check:generated`
+checks for drift. See [CONTRIBUTING.md](CONTRIBUTING.md) for toolchains and
+the [target guide](docs/targets.md) for adding another language.
+
+The [optional Lean DSL](language/PlanktonPrelude/Forms.lean) lets maintainers
+write reference clients, proofs and cross-language fixtures. Here are the
+same declarations in both spellings. Each pair is an alternative.
+
+| ASCII | Unicode | Meaning |
+| --- | --- | --- |
+| `facet panels : Panel via Prelude.collect` | `Σ panels : Panel via Prelude.collect` | Collect panel contributions |
+| `service editing : Document` | `★ editing : Document` | Declare a document service |
+| `factory paper : Document := openDoc()` | `⚙ paper : Document := openDoc()` | Acquire a document |
+| <code>[self &#124;- editing]</code> | `[self ↦ editing]` | Provide the factory’s instance |
+| `[panels <- page]` | `[panels ← page]` | Contribute a deferred value |
+| `group app [editor, sidebar]` | `≡ app [editor, sidebar]` | Compose extensions |
+| `slot sidebar [loud]` | `⊔ sidebar [loud]` | Hold replaceable children |
+| `~ paint(panels)` | `∿ paint(panels)` | Observe a live value |
+| `~! paint(panels)` | `∿! paint(panels)` | Require a subscription with cleanup |
+| `share connect` | `∞ connect` | Share a resource across scopes |
+| `Panel -> Panels` | `Panel → Panels` | Specify a facet’s input and output types |
+
+[Workspace.lean](language/Workspace.lean) proves that the ASCII and Unicode
+workspace examples elaborate to the same program. Its generated applications
+are test clients. They exercise the libraries alongside the independently
+written native examples above.
+
+## Explore the model
+
+- [Language guide](language/README.md) and [platform requirements](language/Portability.lean)
+- [Facet-local order and ownership](language/README.md#facet-local-order-and-ownership) and [equivalence proofs](language/LocalEquivalence.lean)
+- [Stable ordering](language/StableOrder.lean) and [complexity bounds](language/Complexity.lean)
+- [Open question · Incremental aggregation](docs/questions/001-incremental-aggregation.md)
+
+Lean checks the reference models. Generated conformance traces give finite
+evidence for native implementations. They do not establish universal
+correctness of the emitters or foreign runtimes.
 
 ## Origins
 

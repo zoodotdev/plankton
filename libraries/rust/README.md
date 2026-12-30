@@ -6,8 +6,7 @@ This registry requires Rust 1.88 and has no runtime crate dependencies.
 Run the document workspace example from the repository root.
 
 ```sh
-sh language/generate-native.sh
-cargo run --manifest-path language/.lake/rust/Cargo.toml --example document_workspace
+cargo run --manifest-path libraries/rust/Cargo.toml --example document_workspace
 ```
 
 The editor receives the document's title signal at construction and contributes
@@ -239,12 +238,10 @@ executor.
 
 ## Testing
 
-CI runs the suite with Nextest and runs the compile-fail examples separately.
-Use the same commands from the crate directory.
+Run the suite including compile-fail examples from the crate directory.
 
 ```sh
-cargo nextest run --locked
-cargo test --locked --doc
+cargo test --locked
 ```
 
 The property tests generate small dependency graphs and sequences of root

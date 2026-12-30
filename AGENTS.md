@@ -5,6 +5,10 @@
 - Put shared semantics, requirements and proofs in `language/`. Keep a target
   language separate from the platforms it can host. Try the prelude or
   standard library before expanding the grammar.
+- Keep public libraries under `libraries/<id>/`, handwritten applications under
+  `examples/<id>/` and verification drivers under `targets/<id>/`. Applications
+  must build from the checked-in libraries without Lean. Run `npm run apps`
+  after changing a package boundary or example.
 - Change generators at their source. Regenerate checked-in output and include
   it with the change. Treat `language/.lake/` and `reports/` as disposable.
 - Keep target drivers independent. They receive inputs and produce observations.

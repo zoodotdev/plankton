@@ -1,11 +1,19 @@
 # Contributing to Plankton
 
-Start with the [setup instructions](README.md#run-it). Commands below run at
-the repository root on macOS or Linux. Use a separate checkout for concurrent
-suites because generators share `language/.lake/`.
+For a single application, follow the [native examples](README.md#run-an-application).
+For all four, install Node 24 with npm, Rust 1.88 or newer with Cargo and
+rustfmt, and 64-bit Gforth. Run `npm ci` to install the Elm compiler and
+TypeScript tools, then `npm run apps`. This exercises the libraries without Lean.
+
+To regenerate libraries or run the formal and conformance suites, install
+elan and use the [pinned Lean toolchain](language/lean-toolchain). Commands
+run from the repository root on macOS or Linux. Use separate checkouts for
+concurrent suites because generators share `language/.lake/`.
 
 ## Choose where a change belongs
 
+- **Library.** Keep native API and host code in `libraries/<id>/`. Exercise the
+  public entry point from a standalone program in `examples/<id>/`.
 - **Language.** Start with a small program in [Workspace.lean](language/Workspace.lean).
   Put reusable vocabulary in the prelude or standard library and reserve new
   syntax for semantics that existing forms cannot express.
@@ -22,6 +30,10 @@ suites because generators share `language/.lake/`.
 
 | Command | Scope |
 | --- | --- |
+| `npm run build` | Build the TypeScript package and declarations |
+| `npm run apps` | Run all four isolated native applications |
+| `npm run generate` | Refresh reusable library sources |
+| `npm run check:generated` | Detect library drift without updating files |
 | `(cd language && lake build)` | Models, proofs and compiled Lean examples |
 | `npm run verify -- rust` | One ordered runtime, without the other compilers |
 | `npm run verify` | All discovered ordered targets |
@@ -31,13 +43,14 @@ suites because generators share `language/.lake/`.
 | `npm run bench` | Verify and benchmark all target languages |
 | `sh language/bench-tape.sh` | Include the compiled Lean reference for comparison |
 
-After changing a TypeScript emitter, run the applicable script under
-`language/` with `sh` and inspect the generated diff. The scripts are
-`generate-policy.sh`, `generate-planner.sh`, `generate-lifecycle.sh` and
-`generate-typescript.sh`. The integration suite uses their `--check` mode.
-`sh language/generate-native.sh` assembles the Rust and Elm registries under
-`language/.lake/`, replacing previous working copies. Edit the sources under
-`targets/<id>/registry/` or the Lean generator.
+Edit generated behavior in Lean and inspect the diff after regeneration.
+[generate-libraries.sh](language/generate-libraries.sh) runs the TypeScript
+policy, planner and lifecycle generators and the cross-target emitters.
+[library-files.mjs](tools/library-files.mjs) selects reusable outputs from
+the staging directory. Keep application fixtures separate. Run
+`sh language/generate-typescript.sh` to refresh TypeScript integration fixtures.
+`sh language/generate-native.sh` stages the Rust and Elm libraries alongside
+test clients in disposable copies under `language/.lake/`.
 
 ## Review evidence
 

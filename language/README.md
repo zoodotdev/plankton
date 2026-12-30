@@ -1,6 +1,8 @@
-# Plankton
+# Plankton reference model
 
-How small can a Plankton program get before the lifetimes disappear?
+See the [native libraries](../README.md) for application development.
+The Lean DSL below is a reference client for proofs and conformance tests.
+[Workspace.lean](Workspace.lean) checks that both spellings yield the same program.
 
 ```lean
 import PlanktonPrelude
@@ -26,6 +28,22 @@ def workspace := plankton% {
   ⊔ sidebar [loud]
   ≡ app [editor, sidebar]
 }
+
+def asciiWorkspace := plankton% {
+  facet panels : Panel via Prelude.collect
+  service editing : Document
+
+  factory paper : Document := openDoc() [self |- editing]
+  factory editor : View := attach(paper) ~ paint(panels) [panels <- page]
+  factory outline : View := attach(paper) [panels <- headings @high #"side"]
+
+  group quiet [panels <- help #"side"]
+  group loud [quiet, outline]
+  slot sidebar [loud]
+  group app [editor, sidebar]
+}
+
+example : asciiWorkspace = workspace := rfl
 ```
 
 Read the editor line in time order. Acquire the paper, attach a view, then
@@ -515,10 +533,10 @@ sh check-tape.sh
 
 | Target | Construct | Replace | Sharing |
 | --- | --- | --- | --- |
-| [TypeScript](../targets/typescript/ordered/tape.ts) | `Tape.from(xs)` | `t.replace(i, x)` | Linked objects |
-| [Rust](../targets/rust/ordered/tape.rs) | `Tape::new(xs)` | `t.replace(i, x)` | Single-threaded `Rc` |
-| [Elm](../targets/elm/ordered/Tape.elm) | `Tape.fromList xs` | `Tape.replace i x t` | Lists and union values |
-| [Forth](../targets/forth/ordered/adaptive.fs) | `n numbered` | `t i x replace-one` | Arena nodes |
+| [TypeScript](../libraries/typescript/src/ordered/tape.ts) | `Tape.from(xs)` | `t.replace(i, x)` | Linked objects |
+| [Rust](../libraries/rust/src/ordered/tape.rs) | `Tape::new(xs)` | `t.replace(i, x)` | Single-threaded `Rc` |
+| [Elm](../libraries/elm/src/Plankton/Tape.elm) | `Tape.fromList xs` | `Tape.replace i x t` | Lists and union values |
+| [Forth](../libraries/forth/adaptive.fs) | `n numbered` | `t i x replace-one` | Arena nodes |
 
 A successful edit returns a new version. Out-of-range edits return
 `null`, `None`, `Nothing` or zero in Forth. Check the index before specializing a
@@ -645,8 +663,8 @@ The cache's internal `tape` field has changed type. In TypeScript use
 entries from `values()`. Elm uses `Ranked.values`. The application splice
 format, facet reads, births and revision semantics are unchanged.
 
-- [TypeScript](../targets/typescript/ordered/avl.ts) and [Rust](../targets/rust/ordered/avl.rs) use persistent AVL
-  maps with cached subtree counts. [Elm](../targets/elm/ordered/Ranked.elm) uses a ranked
+- [TypeScript](../libraries/typescript/src/ordered/avl.ts) and [Rust](../libraries/rust/src/ordered/avl.rs) use persistent AVL
+  maps with cached subtree counts. [Elm](../libraries/elm/src/Plankton/Ranked.elm) uses a ranked
   tree for the tape and Dict for its other indexes.
 - [StableOrder](StableOrder.lean) proves allocation between neighbors,
   preservation of the surrounding keys, equality of the erased draft
@@ -1124,7 +1142,7 @@ policies before compiling the example and conformance runners.
 | Rust | Rust Scoped | [Session generator](NativeScopes.lean) | [native-scoped.rs](conformance/native-scoped.rs) |
 | Elm | Elm Scoped | [Session generator](NativeScopes.lean) | [Host.elm](platforms/Host.elm) and [ScopedWorkspace.elm](platforms/ScopedWorkspace.elm) |
 | Rust | Rust Signals | [Rust registry](../libraries/rust) | [workspace.rs](platforms/workspace.rs) |
-| Elm | Elm Snapshots | [Elm registry](../targets/elm/registry) | [Host.elm](platforms/Host.elm), generated Runtime.elm and [DocumentWorkspace.elm](platforms/DocumentWorkspace.elm) |
+| Elm | Elm Snapshots | [Elm registry](../libraries/elm) | [Host.elm](platforms/Host.elm), generated Runtime.elm and [DocumentWorkspace.elm](platforms/DocumentWorkspace.elm) |
 
 ```sh
 (cd .. && npm ci)
@@ -1926,15 +1944,15 @@ or silence during removal must account for those differences.
 
 ### Generating the Rust and Elm runtimes
 
-Run `sh generate-native.sh` to materialize both packages without running tests.
-It copies the [Rust](../libraries/rust) and [Elm](../targets/elm/registry)
-hosts into `.lake` and runs [GenerateNative.lean](GenerateNative.lean).
-Edit those sources or the shared definitions here. Regeneration replaces
-both working copies under `.lake`.
+Run `npm run generate` from the repository root to refresh the
+[Rust](../libraries/rust) and [Elm](../libraries/elm) libraries using
+[GenerateNative.lean](GenerateNative.lean) and the ordered interpreter emitter.
+For integration tests, `sh generate-native.sh` from this directory stages
+both libraries and test clients in disposable copies under `.lake`.
 
-| Rule | Rust output under `.lake/rust/src` | Elm output under `.lake/elm` |
+| Rule | Rust output under `libraries/rust/src` | Elm output under `libraries/elm` |
 | --- | --- | --- |
-| Priority, first key wins, service cardinality | `policy.rs` | `examples/Runtime.elm` with ranks emitted by Elm.lean |
+| Priority, first key wins, service cardinality | `policy.rs` | `src/Plankton/Policy.elm` with ranks emitted by Elm.lean |
 | Skip, cycle or expand | `visit.rs` | `src/Plankton.elm` visitor |
 | Construction, retention, child replacement | `lifecycle.rs` | `src/Plankton.elm` acquisition and replacement |
 | Publication and rollback | `lifecycle.rs` computes the key differences and schedules hooks | `src/Plankton.elm` returns a complete registry or an error |

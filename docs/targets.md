@@ -4,6 +4,16 @@ Start with the ordered interpreter. It exercises persistence, selection,
 rollback, ordering and changes of representation without requiring a GUI,
 reactivity library or workspace compiler.
 
+## Separate the library from verification
+
+Put the reusable public entry point and its checked-in generated modules in
+`libraries/<id>/`. Wire the generator into [generate-libraries.sh](../language/generate-libraries.sh)
+and its [output list](../tools/library-files.mjs). Add a handwritten client
+in `examples/<id>/` and exercise it in [check-clients.mjs](../tools/check-clients.mjs)
+with the native toolchain. Include any new toolchain in the native CI job.
+Keep replay inputs and benchmark drivers in `targets/<id>/`. They should
+import the library that application authors receive.
+
 ## Register a driver
 
 Create `targets/<id>/target.json` and `targets/<id>/driver.sh`. Use a lowercase

@@ -3,8 +3,11 @@
 Plankton lets independent features contribute commands, panels, configuration, and
 services to one application. A Registry assembles those contributions, manages
 resources created by features, and lets parts of the application be replaced at
-runtime. The application uses this package throughout its extensions, plugins,
-views, and editor integrations.
+runtime.
+
+From the repository root, run `npm ci` and `npm pack --workspace plankton`.
+Install the resulting tarball in another Node project to use the ESM package
+and declarations. See the [panels application](../../examples/typescript/main.ts).
 
 For design guidance and checks, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -148,8 +151,8 @@ optional Services and aggregated Facets are declared live inputs instead. Each
 contract exports an `observations` Factory; its exported signals and service
 handles are injected through the same named dependency map. These observations
 follow provider changes without creating constructor cycles or pinning whichever
-provider happens to be selected. `src/registry/inputs.ts` implements these app-local
-helpers. Factories do not receive a registry resolver.
+provider happens to be selected. Zoo Design Studio implements these helpers in its own
+`src/registry/inputs.ts`. Factories do not receive a registry resolver.
 
 Every `Facet<I, O>` owns typed per-registry storage. The `contribute` callback
 stages `Source<I>` reads and receives a parameterless commit closure. The runtime

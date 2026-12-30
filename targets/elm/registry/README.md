@@ -3,7 +3,10 @@
 This registry composes Elm extensions and keeps shared state alive
 when a plugin's children change.
 
-## Run the document workspace
+Use the [native library](../../../libraries/elm) and [panels application](../../../examples/elm)
+for a standalone build without Lean.
+
+## Run the document workspace integration fixture
 
 With Elm 0.19.1 and Node.js installed, run these commands from the repository root.
 

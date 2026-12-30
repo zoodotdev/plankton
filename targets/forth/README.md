@@ -12,33 +12,13 @@ Owner births model identity across changes. They do not acquire OS resources.
 ## Try it
 
 Install Gforth (tested with 0.7.3 on a 64-bit host) using
-`brew install gforth` or `sudo apt-get install gforth`. With Node, npm and
-elan available, run from the repository root.
+`brew install gforth` or `sudo apt-get install gforth`. Run the [native application](../../examples/forth/main.fs)
+from the repository root with `gforth examples/forth/main.fs`. It loads
+[plankton.fs](../../libraries/forth/plankton.fs) directly.
 
-```sh
-npm ci
-npm run verify -- forth
-npm run bench -- forth
-cd language/.lake/tape/forth
-gforth store.fs policy.fs order.fs adaptive.fs snapshots.fs commit.fs example.fs -e 'demo bye'
-```
-
-The [example](ordered/example.fs) uses two dictionary addresses as identities
-for a panel collection and a binding key. Try leaving off `-e 'demo bye'`
-and entering these lines at the Gforth prompt.
-
-```forth
-initial 1 Normal 10 push-panel
-dup 2 High 20 push-panel
-panel@ .    \ 20
-panel@ .    \ 10
-bye
-```
-
-Read left to right. The first line leaves a snapshot on the stack. `dup`
-copies its address. The second contribution uses the same key at a higher
-priority, so it wins in the new snapshot. Each `panel@ .` consumes the top
-snapshot and prints its selected value. The older one still holds 10.
+For the Lean conformance and performance checks, follow the
+[contributor setup](../../CONTRIBUTING.md), then run `npm run verify -- forth`
+and `npm run bench -- forth`.
 
 ## Implementation
 
@@ -58,10 +38,10 @@ The generated `cases.fs` contains inputs only. Gforth computes the frames.
 | `splice` | `offset count rows -- edit` | Build one change |
 | `commit` | `snapshot edits -- snapshot` | Publish once or reject the batch |
 
-[Adaptive storage](ordered/adaptive.fs) starts with two stacks. Promotion
-builds a balanced tree from the zipper. The [ordered store](ordered/store.fs)
-uses path-copying treaps for row ranks and indexes. [Stable keys](ordered/order.fs)
-survive replacements. [Buckets](ordered/snapshots.fs) copy a list prefix and
+[Adaptive storage](../../libraries/forth/adaptive.fs) starts with two stacks. Promotion
+builds a balanced tree from the zipper. The [ordered store](../../libraries/forth/store.fs)
+uses path-copying treaps for row ranks and indexes. [Stable keys](../../libraries/forth/order.fs)
+survive replacements. [Buckets](../../libraries/forth/snapshots.fs) copy a list prefix and
 reselect the affected facet. Large individual buckets can still be expensive.
 See [Q001](../../docs/questions/001-incremental-aggregation.md).
 
