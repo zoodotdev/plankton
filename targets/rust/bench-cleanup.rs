@@ -6,7 +6,7 @@ fn main() {
         .skip(1)
         .map(|s| s.parse().unwrap())
         .collect();
-    let (size, changed) = (args[0], args[1]);
+    let (size, changed, retained, fallback) = (args[0], args[1], args[2], args[3]);
     futures_lite::future::block_on(async {
         let starts = Rc::new(Cell::new(0usize));
         let stops = Rc::new(Cell::new(0usize));
@@ -24,13 +24,23 @@ fn main() {
             })
         };
         let children = |count| (0..count).map(|_| leaf().into()).collect::<Vec<_>>();
-        let (left, right) = (children(changed), children(changed));
+        let retained_items = children(retained);
+        let batch = || {
+            let mut items = retained_items.clone();
+            items.extend(children(changed));
+            items
+        };
+        let (left, right) = (batch(), batch());
         let owner = slot(left.clone());
-        let mut roots = children(size - changed - 1);
+        let mut roots = children(size - changed - retained - 1);
         roots.insert(roots.len() / 2, owner.clone().into());
+        if fallback != 0 {
+            roots.push(Vec::<plankton_rust::Extension>::new().into());
+        }
         let mut app = Registry::new();
         app.configure(roots).await.unwrap();
         let mut samples = Vec::new();
+        let mut first = 0.0;
         for i in 0..40 {
             let next = if i % 2 == 0 {
                 right.clone()
@@ -39,15 +49,18 @@ fn main() {
             };
             let start = Instant::now();
             app.replace(&owner, next).await.unwrap();
-            if i >= 8 {
-                samples.push(start.elapsed().as_secs_f64() * 1e6);
+            let us = start.elapsed().as_secs_f64() * 1e6;
+            if i == 0 {
+                first = us;
+            } else if i >= 8 {
+                samples.push(us);
             }
         }
         app.dispose().await.unwrap();
         assert_eq!(starts.get(), size - 1 + 40 * changed);
         assert_eq!(starts.get(), stops.get());
         println!(
-            "{{\"samples\":{:?},\"starts\":{},\"stops\":{}}}",
+            "{{\"firstMicroseconds\":{first},\"samples\":{:?},\"starts\":{},\"stops\":{}}}",
             samples,
             starts.get(),
             stops.get()

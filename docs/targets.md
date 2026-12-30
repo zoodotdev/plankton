@@ -124,15 +124,18 @@ by operation or distinguish garbage awaiting collection from live state.
 `npm run bench:cleanup` records end-to-end replacement time and peak RSS
 in `reports/cleanup.json` for the managed Rust and TypeScript registries.
 Pass a trusted local Git revision with `npm run bench:cleanup -- d754057`
-to compare against the last version before persistent pages. The runner
+to compare against the last version before persistent pages. Use
+`1d051d1` to isolate graph acquisition with persistent pages already enabled. The runner
 builds that revision's library with the same benchmark, toolchain and
 installed dependencies. It executes code from the specified commit.
 
 Each fresh process alternates two disjoint sets of leaf factories under
 a single slot in the middle of a registry. The reported size includes
-the slot. Each case checks start and cleanup counts after disposal.
+the slot and any retained children shared by both sets. The fallback
+case adds an empty root group to force full traversal. Each case checks start and cleanup counts after disposal.
 Timing includes draft acquisition, publication, retirement and startup.
-The first eight of 40 replacements warm up the process. The report keeps
+The first of 40 replacements measures cold indexing separately. Seven
+more replacements warm up the process. The report keeps
 each process's median over 32 timed replacements and its peak RSS over
 the whole run, then reports medians across three fresh processes with
 alternating version order. TypeScript also records V8 heap usage after

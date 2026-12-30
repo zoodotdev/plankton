@@ -99,18 +99,28 @@ async function compile(name, ref) {
     typescript: [process.execPath, '--expose-gc', ts],
   }
 }
-function run(command, size, changed) {
+function run(command, size, changed, retained, fallback) {
   const file = join(work, 'rss')
   const out = execFileSync(
     'python3',
-    ['tools/peak-rss.py', file, ...command, String(size), String(changed)],
+    [
+      'tools/peak-rss.py',
+      file,
+      ...command,
+      String(size),
+      String(changed),
+      String(retained),
+      String(Number(fallback)),
+    ],
     { encoding: 'utf8' }
   )
   const peakRssBytes = Number(readFileSync(file, 'utf8'))
-  const { samples, liveHeapBytes, starts, stops } = JSON.parse(out)
+  const { firstMicroseconds, samples, liveHeapBytes, starts, stops } =
+    JSON.parse(out)
   if (
     !(
       peakRssBytes > 0 &&
+      firstMicroseconds > 0 &&
       samples.length === 32 &&
       starts === stops &&
       stops === size - 1 + 40 * changed
@@ -118,7 +128,12 @@ function run(command, size, changed) {
   ) {
     throw Error('invalid cleanup sample')
   }
-  return { medianMicroseconds: median(samples), peakRssBytes, liveHeapBytes }
+  return {
+    firstMicroseconds,
+    medianMicroseconds: median(samples),
+    peakRssBytes,
+    liveHeapBytes,
+  }
 }
 try {
   const variants = { current: await compile('current') }
@@ -126,16 +141,21 @@ try {
     variants.baseline = await compile('baseline', baseline)
   }
   for (const language of ['rust', 'typescript']) {
-    for (const [size, changed] of [
+    for (const [size, changed, retained = 0, fallback = false] of [
       [256, 1],
       [2048, 1],
       [2048, 64],
+      [2048, 1, 1023],
+      [2048, 1, 0, true],
+      [8192, 1],
     ]) {
       const names = Object.keys(variants)
       const measurements = Object.fromEntries(names.map((name) => [name, []]))
       for (let i = 0; i < 3; i++) {
         for (const name of names) {
-          measurements[name].push(run(variants[name][language], size, changed))
+          measurements[name].push(
+            run(variants[name][language], size, changed, retained, fallback)
+          )
         }
         names.reverse()
       }
@@ -144,7 +164,10 @@ try {
           language,
           size,
           changed,
+          retained,
+          fallback,
           version,
+          firstMicroseconds: median(runs.map((r) => r.firstMicroseconds)),
           medianMicroseconds: median(runs.map((r) => r.medianMicroseconds)),
           peakRssBytes: median(runs.map((r) => r.peakRssBytes)),
         }
