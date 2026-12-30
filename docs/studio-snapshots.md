@@ -66,8 +66,61 @@ These figures include the test harness, compiler and module loading.
 The embedded package loads as TypeScript and the external builds as
 compiled JavaScript. The difference cannot isolate checkpoint memory.
 
-The [next experiment](questions/003-plugin-publication.md) asks whether
-Studio can combine withdrawals while preserving immediate revocation.
+## Transactional withdrawal
+
+The experiment on Studio branch `codex/transactional-plugin-publication`
+keeps each account's slot, queue and plugin sessions. The queue joins
+adjacent withdrawals from one host until its turn begins. An intervening
+enqueue, including an activation or another account's update, separates
+transactions. Each session still disables its runtime synchronously.
+At execution time the host copies the latest namespace index once, deletes
+all requested names and replaces the slot once. All callers receive the
+same outcome.
+
+A pre-commit rejection keeps the old index and contributions visible.
+Callbacks remain revoked even if the old commands are still displayed.
+A retry can remove them. A lifecycle error after commit leaves the new
+index in place. Neither case rolls back preferences, VM disposal or
+side effects outside Plankton. A cancellation before the turn starts
+releases the callers without running a replacement.
+
+[Publication.lean](../language/Publication.lean) models ordered rows and
+revoked generation tokens. It proves successful deletion preserves the
+exact survivor order of separate commits, including duplicate and missing
+names. Rejection leaves the pre-transaction rows intact. Any later history
+of publications, withdrawals and stops preserves revocation. These results
+assume fresh generations, a correct list of stops, and a serial queue.
+Lean does not verify Studio's scheduling, runtime disposal or detection
+of commit status.
+
+The comparison is at transaction boundaries. An observer can see fewer
+intermediate command lists. If the previous implementation committed one
+removal before the next failed, its partial result would differ from the
+new rollback. Lean checks a counterexample to that stronger equivalence.
+
+### Paired Studio measurements
+
+Six alternating pairs used the same optimized Plankton build
+(`bcfc07e82f42`) in both Studio worktrees. Compare `586ff97aa8` with
+`e80ec45d29` using the chain protocol below. Times are medians in ms.
+
+| Depth | Replacements before → after | Registry work before → after | Settled before → after |
+| --- | ---: | ---: | ---: |
+| 4 | 8 → 5 | 11.64 → 7.57 | 39.43 → 35.84 |
+| 16 | 32 → 17 | 36.92 → 23.24 | 152.06 → 138.28 |
+| 32 | 64 → 33 | 77.54 → 44.02 | 310.74 → 273.46 |
+
+Every depth-32 pair saved 31 replacements. Recovery was faster in five
+of six pairs. The ranges were 261–334 ms before and 256–285 ms after.
+The installation call itself returned after 47.81 versus 13.55 ms.
+Median peak worker RSS shifted from 333.0 to 319.2 MiB. Collected live
+heap rounded to 130.39 MiB in both builds. Additions 25–32 still used
+one replacement each and took 5.24 versus 5.65 ms.
+
+One withdrawal followed by 32 individual activations explains the 33
+turns. Each start still needs a running provider and a successful
+publication. Concurrent queue work or pending session operations can
+split a withdrawal across turns. The count is specific to this workload.
 
 ## Method
 

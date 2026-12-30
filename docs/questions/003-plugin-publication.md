@@ -1,6 +1,15 @@
 # Can Studio withdraw a dependent plugin chain in one publication?
 
-**Open.** [The snapshot benchmark](../studio-snapshots.md) records 64
+**Tested for adjacent withdrawals.** The [Studio experiment](../studio-snapshots.md#transactional-withdrawal)
+reduced 64 replacements to 33. The [proof](../../language/Publication.lean)
+covers successful final states and atomic rollback with permanent revocation.
+The remaining question is whether activations can share a publication while
+providers are still private to a draft. A failed start must never expose an
+unavailable provider or grant a consumer access to a retired runtime.
+
+## Original question
+
+[The snapshot benchmark](../studio-snapshots.md) records 64
 registry replacements when updating the root of a 32-plugin chain. Each
 session withdraws its contributions and later publishes them again. All
 these updates target the same account slot.
