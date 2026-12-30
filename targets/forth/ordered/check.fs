@@ -11,23 +11,28 @@ variable openings
 variable closings
 : stopped ( -- ) 1 closings +! ;
 : started ( -- cleanup ) 1 openings +! ['] stopped ;
-: check-leases ( -- )
+: check-ownership ( -- )
   0 openings ! 0 closings !
-  ['] started leased-factory { feed }
-  lease-scope { a } lease-scope { b }
-  initial feed insert-first feed insert-first { twice }
-  a twice scope-publish
-  b twice scope-publish
-  a twice remove-first scope-publish
-  b scope-close b scope-close
-  openings @ 1 <> closings @ 0<> or abort" wrong shared lifetime"
-  a initial scope-publish
-  a twice scope-publish
-  a scope-close
-  openings @ 2 <> closings @ 2 <> or abort" lease did not drain" ;
+  new-registry { app }
+  app ['] started resource-factory { feed }
+  feed singleton 0 factory { a }
+  feed singleton 0 factory { b }
+  app a singleton configure
+  1 panels Normal sidebar 10 input singleton { rows }
+  0 rows factory singleton 0 rows factory cons { invalid }
+  app invalid ['] configure catch 0= abort" invalid roots accepted" 2drop
+  openings @ 1 <> closings @ 0<> or abort" rejected graph ran cleanup"
+  app b singleton configure
+  app b singleton a cons a cons configure
+  app a singleton configure
+  openings @ 1 <> closings @ 0<> or abort" restarted common dependency"
+  app 0 configure
+  app a singleton configure
+  app dispose-registry app dispose-registry
+  openings @ 2 <> closings @ 2 <> or abort" wrong final cleanup" ;
 
 : check-example ( -- )
-  check-leases
+  check-ownership
   initial 1 Normal 10 push-panel { original }
   original 2 High 20 push-panel { edited }
   edited remove-first { restored }

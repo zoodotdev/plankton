@@ -69,12 +69,30 @@ theorem trace_equivalence (token : Nat) (history : List Publication) (hs : Holde
   | cons graph rest ih =>
     simp only [pooled, List.map_cons, trace, ih, occupancy_correct, demand_correct]
 
+/-- A platform may instead count references. Repeated demands change the
+count, but only crossing zero is observable at publication. -/
+def counted (token : Nat) (graph : Publication) : Bool :=
+  decide (0 < graph.countP (fun root => root.2.contains token))
+
+theorem counted_correct (token : Nat) (graph : Publication) :
+    counted token graph = reachable token graph := by
+  induction graph with
+  | nil => rfl
+  | cons root rest ih =>
+    unfold counted reachable at *
+    rw [List.countP_cons, List.any_cons]
+    cases h : root.2.contains token <;> simp [ih]
+
+theorem counted_equivalence (token : Nat) (history : List Publication) (hs : Holders) :
+    trace (occupied hs) (history.map (counted token)) = pooled token hs history := by
+  rw [trace_equivalence, show counted token = reachable token from funext (counted_correct token)]
+
 -- A handoff is observable if cleanup is run between the two edits.
 example : actions [1] [⟨1,false⟩,⟨2,true⟩] = [.stop,.start] := rfl
 example : pooled 0 [1] [[(2,[0])]] = [.keep] := rfl
 
--- The same feed is reached by the courtyard, both boards, then the co-op.
-example : pooled 0 [] [[(1,[0])], [(1,[0]),(2,[0])], [(2,[0])], []] =
+-- The same feed is reached by the courtyard, both boards, then the courtyard again.
+example : pooled 0 [] [[(1,[0])], [(1,[0]),(2,[0])], [(1,[0])], []] =
     [.start,.keep,.keep,.stop] := rfl
 
 end Plankton.OwnershipEquivalence

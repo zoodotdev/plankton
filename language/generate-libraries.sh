@@ -7,10 +7,10 @@ case "${1:-}" in
   *) echo 'Usage: sh generate-libraries.sh [--check]' >&2; exit 2 ;;
 esac
 for part in policy planner lifecycle; do sh "generate-$part.sh" "$@"; done
-lake build SharedOwnership Lifecycle Rust GenerateTape
+lake build OwnershipEquivalence Lifecycle Rust GenerateTape
 lake env lean --run GenerateNative.lean
 lake env lean --run GenerateTape.lean --libraries
-lake env lean --run GenerateLeases.lean
+lake env lean --run GenerateOwnership.lean
 out=.lake/libraries
 rustfmt --edition 2024 --config skip_children=true "$out"/rust/*.rs "$out"/rust/ordered/changes.rs "$out"/rust/ordered/policy.rs
 node ../tools/library-files.mjs "$@"

@@ -22,7 +22,6 @@ function emit(input, output, transform = (s) => s) {
 }
 
 for (const file of [
-  'lease.rs',
   'visit.rs',
   'policy.rs',
   'lifecycle.rs',
@@ -31,10 +30,10 @@ for (const file of [
 ]) {
   emit(`rust/${file}`, `rust/src/${file}`)
 }
-for (const file of ['lease.fs', 'policy.fs', 'commit.fs']) {
+for (const file of ['registry.fs', 'policy.fs', 'commit.fs']) {
   emit(`forth/${file}`, `forth/${file}`)
 }
-for (const file of ['lease.ts', 'ordered/changes.ts', 'ordered/policy.ts']) {
+for (const file of ['ordered/changes.ts', 'ordered/policy.ts']) {
   emit(`typescript/${file}`, `typescript/src/${file}`, (input) =>
     execFileSync(
       resolve(root, 'node_modules/.bin/biome'),
@@ -43,7 +42,7 @@ for (const file of ['lease.ts', 'ordered/changes.ts', 'ordered/policy.ts']) {
     )
   )
 }
-emit('elm/Lease.elm', 'elm/src/Plankton/Lease.elm')
+emit('elm/Lifecycle.elm', 'elm/src/Plankton/Lifecycle.elm')
 emit('elm/Plankton.elm', 'elm/src/Plankton.elm')
 emit('elm/Policy.elm', 'elm/src/Plankton/Policy.elm')
 for (const file of ['Changes', 'Ranked', 'Tape', 'TapePolicy']) {
