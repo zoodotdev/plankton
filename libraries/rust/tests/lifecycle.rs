@@ -290,8 +290,8 @@ fn contradictory_ownership_releases_both_acquired_instances() {
                 .iter()
                 .any(|origin| origin.path.steps == [PathStep::Dependency("child".into())])
         );
-        events.borrow_mut().sort_unstable();
-        assert_eq!(*events.borrow(), ["child", "owner"]);
+        // The impossible child constraint must yield to the constructor capture.
+        assert_eq!(*events.borrow(), ["owner", "child"]);
     });
 }
 

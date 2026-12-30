@@ -37,7 +37,7 @@ fn cleanup_order(
     [(HookPhase::Stop, stop), (HookPhase::Dispose, dispose)]
 }
 impl Draft {
-    fn disposal_order(&self, strict: bool) -> Result<Vec<FactoryKey>, RegistryError> {
+    fn disposal_order(&self) -> Result<Vec<FactoryKey>, RegistryError> {
         let mut before = HashMap::<FactoryKey, Vec<FactoryKey>>::new();
         for key in &self.order {
             let mounted = &self.mounted[key];
@@ -56,7 +56,6 @@ impl Draft {
         let mut order = ReleaseOrder {
             draft: self,
             before,
-            strict,
             active: Vec::new(),
             complete: HashSet::new(),
             result: Vec::new(),
@@ -78,8 +77,10 @@ impl Registry {
             Ok(pair) => pair,
             Err(cause) => {
                 let acquired = draft
-                    .disposal_order(false)
-                    .expect("rollback tolerates cycles")
+                    .disposal_order()
+                    // A rejected lifetime cycle cannot satisfy all child edges.
+                    // Dependencies were acquired first, so unwind in reverse instead.
+                    .unwrap_or_else(|_| draft.order.iter().rev().cloned().collect())
                     .into_iter()
                     .filter(|key| !self.mounted.contains_key(key))
                     .map(|key| draft.mounted[&key].instance.clone())

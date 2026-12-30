@@ -115,7 +115,7 @@ private def rustLifecycle (code : Script String) :=
     [" ++ String.intercalate ", " (cleanup.map rustCleanup) ++ "]
   }
   impl Draft {
-    fn disposal_order(&self, strict: bool) -> Result<Vec<FactoryKey>, RegistryError> {
+    fn disposal_order(&self) -> Result<Vec<FactoryKey>, RegistryError> {
       let mut before = HashMap::<FactoryKey, Vec<FactoryKey>>::new();
       for key in &self.order {
         let mounted = &self.mounted[key];
@@ -126,7 +126,7 @@ private def rustLifecycle (code : Script String) :=
         self.add_children(&mounted.children, &mut children);
         for child in children { " ++ rustEdge .child "child" ++ " }
       }
-      let mut order = ReleaseOrder {draft:self, before, strict,active:Vec::new(),complete:HashSet::new(),result:Vec::new()};
+      let mut order = ReleaseOrder {draft:self, before, active:Vec::new(),complete:HashSet::new(),result:Vec::new()};
       for key in self.order.iter().rev() { order.visit(key)?; }
       Ok(order.result)
     }
@@ -136,7 +136,10 @@ private def rustLifecycle (code : Script String) :=
       let (disposal,snapshot) = match result {
         Ok(pair) => pair,
         Err(cause) => {
-          let acquired = draft.disposal_order(false).expect(\"rollback tolerates cycles\").into_iter()
+          let acquired = draft.disposal_order()
+            // A rejected lifetime cycle cannot satisfy all child edges.
+            // Dependencies were acquired first, so unwind in reverse instead.
+            .unwrap_or_else(|_| draft.order.iter().rev().cloned().collect()).into_iter()
             .filter(|key| " ++ filterBy .rollback "self.mounted.contains_key(key)" ++ ")
             .map(|key| draft.mounted[&key].instance.clone()).collect();
           return Settlement::Rollback {cause, acquired};

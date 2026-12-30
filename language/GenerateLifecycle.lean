@@ -50,9 +50,9 @@ private def order := block [
     invoke "children(value.children,key)"]),
   .alloc "result" (.buffer "T"),
   disposal "Key" "mounted" "active" "complete"
-    (block [guardIf "strict" (.raise "new Error('Cyclic Factory lifetimes')"), .exit ""])
+    (block [guardIf "strict" (.raise "new Error('Cyclic Factory lifetimes')"), .assign "cyclic" "true", .exit ""])
     (block [.bind "value" "mounted.get(key)", guardIf "value" (.append "result" "value")]),
-  .exit "result"]
+  .exit "cyclic ? [...mounted.values()].reverse() : result"]
 
 private def reconcile (code : Script Code) := block [
   .bind "{release}" "host", invoke "host.begin()",
@@ -114,6 +114,9 @@ export function publishBatch(previous: ReadonlySet<() => void>, writes: Readonly
 }
 
 export function disposalOrder<T extends Owner>(mounted: ReadonlyMap<Key, T>, strict = true): T[] {
+  // Only a rejected draft may have contradictory ownership and capture edges.
+  // Map insertion follows acquisition, so its reverse still respects captures.
+  let cyclic = false
   " ++ order.ts ++ "
 }
 

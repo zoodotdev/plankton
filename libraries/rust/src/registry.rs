@@ -749,7 +749,7 @@ impl Registry {
         };
         let result = draft
             .acquire(&roots, None, None, self)
-            .and_then(|()| draft.disposal_order(true))
+            .and_then(|()| draft.disposal_order())
             .and_then(|order| {
                 let snapshot = draft.snapshot();
                 snapshot.validate_facet_dependencies()?;
@@ -965,7 +965,6 @@ impl Draft {
 struct ReleaseOrder<'a> {
     draft: &'a Draft,
     before: HashMap<FactoryKey, Vec<FactoryKey>>,
-    strict: bool,
     active: Vec<FactoryKey>,
     complete: HashSet<FactoryKey>,
     result: Vec<FactoryKey>,
@@ -977,15 +976,12 @@ impl ReleaseOrder<'_> {
             return Ok(());
         }
         if let Some(start) = self.active.iter().position(|ancestor| ancestor == key) {
-            if self.strict {
-                let origins = self.active[start..]
-                    .iter()
-                    .chain(std::iter::once(key))
-                    .map(|key| self.draft.mounted[key].instance.origin.clone())
-                    .collect();
-                return Err(RegistryError::LifetimeCycle(origins));
-            }
-            return Ok(());
+            let origins = self.active[start..]
+                .iter()
+                .chain(std::iter::once(key))
+                .map(|key| self.draft.mounted[key].instance.origin.clone())
+                .collect();
+            return Err(RegistryError::LifetimeCycle(origins));
         }
         self.active.push(key.clone());
         for earlier in self.before.remove(key).unwrap_or_default() {

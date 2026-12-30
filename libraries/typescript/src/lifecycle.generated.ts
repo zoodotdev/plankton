@@ -99,6 +99,9 @@ export function disposalOrder<T extends Owner>(
   mounted: ReadonlyMap<Key, T>,
   strict = true
 ): T[] {
+  // Only a rejected draft may have contradictory ownership and capture edges.
+  // Map insertion follows acquisition, so its reverse still respects captures.
+  let cyclic = false
   const before = new Map<Key, Set<Key>>()
   function precedes(first: Key, second: Key): void {
     const entries = before.get(second) ?? new Set()
@@ -137,6 +140,7 @@ export function disposalOrder<T extends Owner>(
       if (strict) {
         throw new Error('Cyclic Factory lifetimes')
       }
+      cyclic = true
       return
     }
     if (complete.has(key)) {
@@ -156,7 +160,7 @@ export function disposalOrder<T extends Owner>(
   for (const key of [...mounted.keys()].reverse()) {
     schedule(key)
   }
-  return result
+  return cyclic ? [...mounted.values()].reverse() : result
 }
 
 export function cleanups({ instance, stop }: Owner) {
