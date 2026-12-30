@@ -109,7 +109,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to build the models, regenerate
 the libraries, or run the tests and benchmarks.
 
 - [Unified replacement theorem](language/README.md#unified-replacement-theorem) and [Lean proof](language/Unified.lean)
-- [Related work on ordered contributions, ownership and incremental reconciliation](docs/related-work.md)
 - [When can a replacement reuse later siblings?](language/README.md#dynamic-checkpoint-reuse) See the [proof](language/Checkpoint.lean) and [counterexamples](language/CheckpointTests.lean).
 - [Cleanup across resources](language/README.md#cleanup-across-resources) and [replacement and rollback proofs](language/CleanupOrder.lean)
 - [Ownership equivalence proof](language/OwnershipEquivalence.lean) and [first acquisition and last release proofs](language/SharedOwnership.lean)
@@ -119,6 +118,20 @@ the libraries, or run the tests and benchmarks.
 - [Open question · Incremental aggregation](docs/questions/001-incremental-aggregation.md)
 - [Open question · Retained children](docs/questions/002-branch-acquisition.md)
 - [Open question · Withdrawing dependent plugins](docs/questions/003-plugin-publication.md)
+
+## Acknowledgments
+
+[Roc’s platform model](https://www.roc-lang.org/docs/stable/langref/platforms/)
+inspired the [division of responsibilities](language/README.md#who-calls-whom)
+between Plankton and its host. The [TypeScript library](libraries/typescript/src/algebra.ts)
+uses [Preact Signals](https://github.com/preactjs/signals) for reactive reads.
+[Lean](https://lean-lang.org/) provides the language and proof checker for
+the reference models.
+
+Related designs include [CodeMirror’s ordered facets](https://github.com/codemirror/website/blob/main/site/examples/config/index.md)
+and [OSGi’s dynamic service bindings](https://docs.osgi.org/specification/osgi.cmpn/8.1.0/service.component.html).
+The [prior art guide](docs/related-work.md) connects these systems and earlier
+research to specific decisions about ordering, resource lifetimes and reuse.
 
 ## Origins
 

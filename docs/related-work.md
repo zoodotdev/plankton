@@ -1,17 +1,22 @@
-# Ordered contributions, ownership and incremental reconciliation
+# Prior art for Plankton
 
-A focused review of prior work against Plankton revision `adcfd39`, 30 December 2026.
+Plankton grew out of [Zoo Design Studio](../README.md#origins).
+The [acknowledgments](../README.md#acknowledgments) credit direct influences
+and dependencies. This guide collects related work identified during a review
+of revision `adcfd39` on 30 December 2026. A comparison here does not imply
+that a paper or project influenced the original implementation.
 
-**The broad combination already exists.** [OSGi Declarative Services, §112](https://docs.osgi.org/specification/osgi.cmpn/8.1.0/service.component.html) specifies ranked service selection, component lifetimes and dynamic rebinding together. Several research systems prove stronger results than Plankton on particular parts of this problem.
-
-**The narrower question remains open.** No source examined here establishes the same correspondence between a globally ordered registry, independent facet sequences plus resource demands, and an incremental interpreter, observing both hidden bindings and resource generations across edits. The closest mathematical precedent for discarding global order is classical trace theory. The interesting design choice is which observations and edits the registry promises to preserve.
+- For contribution order and service selection, start with [CodeMirror and OSGi](#closest-operational-precedents).
+- For the mathematics of independent facet sequences, see [partial commutations](#forgetting-global-order).
+- For safe changes to live components, see [reconfiguration and recovery](#reconfiguration-failure-and-lifetime).
+- For checking whether cached work is still valid, see [self-adjusting computation and build systems](#reuse-and-from-scratch-consistency).
 
 **Follow-up.** The [unified replacement theorem](../language/README.md#unified-replacement-theorem)
 now connects the models for a fixed replacement site with explicit resource
 captures. The review below describes the earlier revision. Native effect
 traces and partial construction failures remain outside the new theorem.
 
-## A test for a close precedent
+## A shared example
 
 Consider two editor extensions. Both contribute an Escape handler with the same selection key. They have distinct occurrence handles. The drawing tool has higher priority than the default handler. Both roots demand the same input connection.
 
@@ -26,13 +31,13 @@ Consider two editor extensions. Both contribute an Escape handler with the same 
 
 This is a worked example of the [post-planning model](../language/Local.lean). The failed attempt leaves revision 3 intact. Splitting the handoff in row 3 into two publications with an empty interval would give the connection a new birth. The final selected handler could look identical. A test that observes only the selected handler would miss that difference.
 
-Three questions distinguish close matches from systems that use similar vocabulary.
+Three questions help compare the guarantees in these systems.
 
 1. **Order.** Does the system define how simultaneous contributions compete, including what a withdrawal reveals? A topological order for starting components answers a different question.
 2. **Ownership.** Can independent roots keep one resource generation alive across an atomic handoff? A stable lookup name alone gives no such guarantee.
 3. **Reconciliation.** Does a result equate an updated representation with a reference execution for arbitrary permitted histories? Which observations does the equality include? Eventual convergence and safe intermediate states are useful, distinct guarantees.
 
-For an exact match, a result or composable set of results must connect all three for the same changes. Equivalent terminology or a different representation would qualify. A reference replay can carry history. Rebuilding from the final configuration alone cannot recover a birth revision.
+A reference replay can carry history. Rebuilding from the final configuration alone cannot recover a birth revision.
 
 ## What Lean actually connects
 
@@ -66,7 +71,7 @@ These results concern separate models. They leave room for a proof connecting a 
 
 ### Forgetting global order
 
-[Cori and Perrin’s partial commutations](https://www.numdam.org/item/ITA_1985__19_1_21_0/) and the [Lean trace library](https://www.cslib.io/cslib-frontier/CslibFrontier/Computability/Languages/Trace/Basic.html) give the strongest reason to narrow any originality claim. See `Trace.ofList_eq_iff_filter_pair` and `Trace.injective_cliqueCoverFilter` in the latter.
+[Cori and Perrin’s partial commutations](https://www.numdam.org/item/ITA_1985__19_1_21_0/) and the [Lean trace library](https://www.cslib.io/cslib-frontier/CslibFrontier/Computability/Languages/Trace/Basic.html) explain why the order of contributions on different facets can be discarded. See `Trace.ofList_eq_iff_filter_pair` and `Trace.injective_cliqueCoverFilter` in the latter.
 
 Treat each contribution occurrence as a letter tagged with its facet. Allow adjacent letters from different facets to commute. Every swap preserves the subsequence for each facet. Conversely, choose a common order for the finitely many facets and stably group both words by adjacent independent swaps. If all facet subsequences agree, the grouped words coincide. This derives the static contribution projection directly from a familiar construction. It is an argument about the representation, separate from the Lean development in this repository.
 
@@ -90,14 +95,17 @@ There is a simple test for an edit on this representation. Every global represen
 
 [Build Systems à la Carte](https://simon.peytonjones.org/assets/pdfs/build-systems-jfp.pdf) describes verifying traces of previous dependency reads. [Forward Build Systems, Formally](https://ndmitchell.com/downloads/paper-forward_build_systems_formally-17_jan_2022.pdf) studies correctness against sequential execution with dynamic dependencies. These give close precedents for the checkpoint guard. A build-style account would have to include selection answers, failed lookups and lifetime observations among the dependencies or results to cover the full example.
 
-## What would strengthen or falsify the claim?
+## Applying these ideas
 
-A useful next theorem would start from a single edit to unexpanded roots. Run a full planner and a guarded incremental planner. At every prefix compare effective lists, all bindings and resource generations. Require every disposal to respect dependency order and every aborted draft to preserve the prior publication. Allow different cleanup orders for independent resources. This would connect the existing models while avoiding an unnecessary total order on effects.
-
-A prior theorem that implies those observations under an explicit encoding would supersede the narrow claim, even if it never mentions plugins. A good first test is encoding the five publications above in a ranked component calculus and checking whether the handoff is atomic and whether hidden bindings remain observable. See also [retained children](questions/002-branch-acquisition.md) and [withdrawing dependent plugins](questions/003-plugin-publication.md).
+The [replacement theorem](../language/Unified.lean) checks observations at
+publication boundaries. Boyer, Gruber and Pous’s work on recovery suggests
+a further question for the example above. If the new tool fails halfway
+through construction, which resources have already been acquired, and
+which must remain usable during recovery? See [retained children](questions/002-branch-acquisition.md)
+and [withdrawing dependent plugins](questions/003-plugin-publication.md).
 
 ## Review method and limits
 
 The [search log](related-work-search.md) records 46 general web queries and three arXiv full-text queries. Searches covered extension systems, component deployment, reactive systems, self-adjusting computation, build systems, ordered views, trace theory and reconciliation. Titles and summaries guided follow-up to papers, specifications, proof documentation and official examples. Multiple versions of a work were treated as one line of evidence. The comparison retains sources that clarify a semantic rule, proof obligation or counterexample. Product similarities without a described mechanism were excluded.
 
-This is a structured narrative review. Coverage depends on indexing, terminology and available text. There was no exhaustive citation traversal, independent second screening or rerun of external proof artifacts. Documentation establishes intended behavior only. An empty spot in the comparison means the corresponding guarantee was not established by the cited evidence. It cannot establish priority.
+This is a structured narrative review. Coverage depends on indexing, terminology and available text. There was no exhaustive citation traversal, independent second screening or rerun of external proof artifacts. Documentation establishes intended behavior only. An empty spot in the comparison means the corresponding guarantee was not established by the cited evidence.
