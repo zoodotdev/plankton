@@ -7,7 +7,27 @@ create sidebar 0 ,
 : panel@ ( snapshot -- value ) panels facet@ @ ;
 
 
+variable openings
+variable closings
+: stopped ( -- ) 1 closings +! ;
+: started ( -- cleanup ) 1 openings +! ['] stopped ;
+: check-leases ( -- )
+  0 openings ! 0 closings !
+  ['] started leased-factory { feed }
+  lease-scope { a } lease-scope { b }
+  initial feed insert-first feed insert-first { twice }
+  a twice scope-publish
+  b twice scope-publish
+  a twice remove-first scope-publish
+  b scope-close b scope-close
+  openings @ 1 <> closings @ 0<> or abort" wrong shared lifetime"
+  a initial scope-publish
+  a twice scope-publish
+  a scope-close
+  openings @ 2 <> closings @ 2 <> or abort" lease did not drain" ;
+
 : check-example ( -- )
+  check-leases
   initial 1 Normal 10 push-panel { original }
   original 2 High 20 push-panel { edited }
   edited remove-first { restored }

@@ -9,6 +9,7 @@ module Plankton exposing
     , configure
     , empty
     , get
+    , mountedStates
     , instance
     , replace
     , update
@@ -76,6 +77,11 @@ type Registry state contribution
 empty : Registry state contribution
 empty =
     Registry { roots = [], mounted = Dict.empty, contributions = [], nextId = 0 }
+
+
+mountedStates : Registry state contribution -> Dict String state
+mountedStates (Registry current) =
+    Dict.map (\_ mounted -> mounted.state) current.mounted
 
 
 instance : String -> Registry state contribution -> Maybe InstanceId

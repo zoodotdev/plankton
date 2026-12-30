@@ -2,6 +2,7 @@ port module CheckLaws exposing (main)
 
 import Dict
 import Plankton exposing (Extension(..), Factory(..))
+import Plankton.Lease as Lease
 import Runtime
 
 
@@ -37,6 +38,9 @@ main =
 check cases =
     if cases.subscription then
         Just "Snapshot tests require a sampling platform"
+
+    else if not checkLeases then
+        Just "Factory lease did not follow the published scopes"
 
     else if List.length cases.lifetimes /= 128 || not (List.all checkLifetime cases.lifetimes) then
         Just "Unexpected identity or snapshot during slot replacement"
@@ -314,3 +318,62 @@ checkLifetime test =
 
                         Err _ ->
                             False
+
+
+checkLeases =
+    let
+        feed =
+            Lease.factory "grid" "start" "stop"
+
+        dependent =
+            Factory
+                { key = "monitor"
+                , dependencies = [ feed ]
+                , create = \_ -> Ok { state = Lease.Local (), children = [] }
+                }
+
+        broken =
+            Mount (Factory { key = "broken", dependencies = [], create = \_ -> Err "aborted" })
+
+        publish scope items ( session, previous ) =
+            Lease.configure scope items session
+                |> Result.map (\( next, effects ) -> ( next, previous ++ effects ))
+
+        close scope ( session, previous ) =
+            let
+                ( next, effects ) =
+                    Lease.close scope session
+            in
+            ( next, previous ++ effects )
+
+        slot =
+            Factory
+                { key = "slot"
+                , dependencies = []
+                , create = \_ -> Ok { state = Lease.Local (), children = [ Mount feed ] }
+                }
+
+        clearSlot ( session, previous ) =
+            case Plankton.instance "slot" (Lease.registry "b" session) of
+                Nothing ->
+                    Err (Plankton.ConstructionFailed "slot" "missing")
+
+                Just id ->
+                    Lease.replace "b" id [] session
+                        |> Result.map (\( next, effects ) -> ( next, previous ++ effects ))
+
+        run =
+            publish "a" [ Mount dependent, Mount feed ] ( Lease.session, [] )
+                |> Result.andThen (publish "b" [ Mount slot ])
+                |> Result.map (close "a" >> close "a")
+                |> Result.andThen clearSlot
+                |> Result.andThen (publish "b" [ Mount dependent ])
+                |> Result.map (close "b")
+                |> Result.map Tuple.second
+    in
+    case Lease.configure "a" [ Mount feed, broken ] Lease.session of
+        Err (Plankton.ConstructionFailed "broken" "aborted") ->
+            run == Ok [ "start", "stop", "start", "stop" ]
+
+        _ ->
+            False

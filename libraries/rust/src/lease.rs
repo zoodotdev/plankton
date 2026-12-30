@@ -36,3 +36,44 @@ impl<S: Eq + Hash> Lease<S> {
         }
     }
 }
+
+use crate::{Dependencies, Factory, HookResult, Instance};
+use std::{cell::RefCell, rc::Rc};
+
+impl<T: 'static> Factory<Rc<T>> {
+    /// Clones of the same factory share one resource across registries.
+    pub fn leased<C: FnOnce() -> HookResult + 'static>(
+        value: T,
+        acquire: impl Fn(&T) -> HookResult<C> + 'static,
+    ) -> Self {
+        let value = Rc::new(value);
+        let acquire = Rc::new(acquire);
+        let pool = Rc::new(RefCell::new((Lease::default(), None)));
+        Factory::new(Dependencies::none(), move |(), _| {
+            let (value, acquire, pool) = (value.clone(), acquire.clone(), pool.clone());
+            Ok(Instance::new(value.clone()).on_start_with_cleanup(move || {
+                // The cleanup owns this allocation for the entire mount.
+                let token = Rc::new(());
+                let id = Rc::as_ptr(&token);
+                let action = pool.borrow_mut().0.move_scope(id, true);
+                if action == LeaseAction::Start {
+                    match acquire(&value) {
+                        Ok(stop) => pool.borrow_mut().1 = Some(stop),
+                        Err(error) => {
+                            let _ = pool.borrow_mut().0.move_scope(id, false);
+                            return Err(error);
+                        }
+                    }
+                }
+                Ok(move || {
+                    let action = pool.borrow_mut().0.move_scope(Rc::as_ptr(&token), false);
+                    if action == LeaseAction::Stop {
+                        let stop = pool.borrow_mut().1.take().expect("active lease");
+                        stop()?;
+                    }
+                    Ok(())
+                })
+            }))
+        })
+    }
+}

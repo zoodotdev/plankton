@@ -21,7 +21,7 @@ export {
   service,
   slot,
 } from './algebra.js'
-export { Lease, type LeaseAction } from './lease.js'
+export { Lease, type LeaseAction, leasedFactory } from './lease.js'
 export type { ItemPath } from './path.js'
 export { formatPath } from './path.js'
 export { DependencyCycleError, plan } from './planner.js'

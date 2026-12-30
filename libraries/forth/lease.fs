@@ -10,3 +10,33 @@
   else
     updated if lease-start else lease-idle then
   then ;
+
+\ A leased factory is an owner row with a private resource descriptor as token.
+\ Its acquire word ( -- cleanup-xt ) and cleanup ( -- ) must be infallible.
+: leased-factory ( acquire-xt -- row ) 0 0 3 pack -2 swap 0 3 pack ;
+: lease-scope ( -- scope ) 0 1 pack ;
+: lease-update { factory scope present -- }
+  factory cell+ { holders } holders cell+ { cleanup }
+  holders @ scope present lease-move swap holders !
+  case
+    lease-start of factory @ execute cleanup ! endof
+    lease-stop of cleanup @ 0 cleanup ! execute endof
+  endcase ;
+: lease-diff { xs ys scope present -- }
+  begin xs while
+    ys xs @ contains? 0= if xs @ scope present lease-update then
+    xs tail to xs
+  repeat ;
+: scope-install { scope factories -- }
+  scope @ factories scope false lease-diff
+  factories scope @ scope true lease-diff
+  factories scope ! ;
+: scope-close ( scope -- ) 0 scope-install ;
+: collect-leases { node factories -- next }
+  node 0= if factories exit then
+  node lhs @ factories recurse to factories
+  node payload @ { row }
+  row handle @ -2 = if factories row token @ remember to factories then
+  node rhs @ factories recurse ;
+: scope-publish { scope snapshot -- }
+  scope snapshot tape @ 0 collect-leases scope-install ;

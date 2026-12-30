@@ -1,12 +1,12 @@
 \ Load once at the start of a Gforth process. Relative includes resolve
 \ beside this file, independently of the application's working directory.
 require store.fs
-require lease.fs
 require policy.fs
 require order.fs
 require adaptive.fs
 require snapshots.fs
 require commit.fs
+require lease.fs
 
 : facet@ ( snapshot token -- values ) swap facets @ swap map@ ;
 : birth@ ( snapshot identity -- stamp-or-zero ) swap births @ swap map@ ;

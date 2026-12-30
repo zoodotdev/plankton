@@ -104,4 +104,41 @@ theorem cleanup_iff (ms : List Move) (m : Move) :
         ∀ i, follows i false ms = true → i = m.scope := by
   simp only [lastRelease, afterHistory, List.contains_nil]
 
+/-- Generated adapters only visit newly mounted or removed factories.
+Keep and idle have no externally observable resource effect. -/
+inductive Hook where
+  | acquire | release
+  deriving DecidableEq
+
+def hook : Action → Option Hook
+  | .start => some .acquire
+  | .stop => some .release
+  | _ => none
+
+def onChange (hs : Holders) (m : Move) : Option Hook :=
+  if hs.contains m.scope = m.present then none else hook (action hs m)
+
+theorem onChange_correct (hs : Holders) (m : Move) :
+    onChange hs m = hook (action hs m) := by
+  unfold onChange
+  split
+  · rename_i h
+    have noStart : action hs m ≠ .start := by
+      rw [ne_eq, firstAcquire]
+      rintro ⟨rfl, hp⟩
+      simp [hp] at h
+    have noStop : action hs m ≠ .stop := by
+      rw [ne_eq, lastRelease]
+      rintro ⟨hp, hm, _⟩
+      simp [hp, hm] at h
+    cases ha : action hs m <;> simp_all [hook]
+  · rfl
+
+theorem releaseOnlyLast (ms : List Move) (m : Move) :
+    onChange (ms.foldl move []) m = some .release ↔
+      m.present = false ∧ follows m.scope false ms = true ∧
+        ∀ i, follows i false ms = true → i = m.scope := by
+  rw [onChange_correct, ← cleanup_iff]
+  cases action (ms.foldl move []) m <;> decide
+
 end Plankton.SharedOwnership
