@@ -5,6 +5,34 @@ declares what it contributes and which resources it needs. A **registry**
 assembles those declarations and keeps shared resources alive for as long
 as anyone in the registry needs them.
 
+## Which command handles Escape?
+
+In a drawing editor, Escape normally clears the selection. While the line
+tool is active, Escape should cancel the line instead.
+
+```ts
+import { contribute, Facet, Registry, slot } from '@kittycad/plankton'
+
+const escape = new Facet('Escape', (commands: readonly string[]) => commands.at(0))
+const clear = contribute(escape, () => 'clearSelection')
+const cancel = contribute(escape, () => 'cancelLine', { precedence: 'high' })
+const tool = slot([])
+
+await using app = new Registry()
+await app.configure([clear, tool])
+console.log(app.get(escape)) // clearSelection
+
+await app.replace(tool, [cancel])
+console.log(app.get(escape)) // cancelLine
+
+await app.replace(tool, [])
+console.log(app.get(escape)) // clearSelection
+```
+
+The **facet** picks the first command in priority order. The **slot** holds
+the active tool's contributions. Emptying it restores the default without
+the line tool needing to know what the default was.
+
 ## Choose a native library
 
 **Write your application in TypeScript, Rust, Elm or Forth.** The native
@@ -25,107 +53,9 @@ state transitions. Gforth runs synchronous hooks on snapshot publication.
 
 ## Run an application
 
-All four examples simulate the same connections and print the same trace.
-The solar feed reports a constant surplus. Adding and removing the co-op
-changes which notice appears.
-
-```text
-Microgrid connected
-Solar feed connected
-Seed swap in the courtyard
-Surplus solar! Charge your bike for free
-Seed swap in the courtyard
-Solar feed disconnected
-Microgrid disconnected
-```
-
-### One registry, two consumers
-
-| Active factories | Visible notice | Solar feed |
-| --- | --- | --- |
-| Courtyard | Seed swap | Connect |
-| Courtyard and bike co-op | Free charging | Keep |
-| Courtyard | Seed swap | Keep |
-| Neither | None | Disconnect |
-
-The application uses one registry. It never counts references itself.
-[Lean checks the ownership strategies](language/README.md#ownership-at-publication)
-at the boundary of each complete graph update.
-
-The TypeScript and Rust examples replace the children of a slot. Elm
-publishes successive immutable registry values and returns effects for the
-host. Gforth configures groups of owner and contribution rows in one batch.
-Here is the TypeScript application.
-
-```ts
-import { contribute, Facet, factory, Registry, slot } from '@kittycad/plankton'
-
-const notices = new Facet('notices', (items: readonly string[]) => items)
-const grid = factory({
-  create: () => ({
-    exports: {},
-    start() {
-      console.log('Microgrid connected')
-      return () => console.log('Microgrid disconnected')
-    },
-  }),
-})
-
-const solarFeed = factory({
-  dependencies: { grid },
-  create: () => ({
-    exports: { surplus: true },
-    start() {
-      console.log('Solar feed connected')
-      return () => console.log('Solar feed disconnected')
-    },
-  }),
-})
-
-const courtyard = factory({
-  dependencies: { solarFeed },
-  create: ({ solarFeed }) => ({
-    items: [
-      contribute(
-        notices,
-        () =>
-          solarFeed.surplus
-            ? 'Seed swap in the courtyard'
-            : 'Seed swap indoors',
-        { key: 'marquee' }
-      ),
-    ],
-  }),
-})
-
-const bikeCoop = factory({
-  dependencies: { solarFeed },
-  create: ({ solarFeed }) => ({
-    items: solarFeed.surplus
-      ? [
-          contribute(
-            notices,
-            () => 'Surplus solar! Charge your bike for free',
-            {
-              key: 'marquee',
-              precedence: 'high',
-            }
-          ),
-        ]
-      : [],
-  }),
-})
-
-const neighborhood = slot([courtyard])
-await using app = new Registry()
-await app.configure([neighborhood])
-console.log(app.get(notices).join(', '))
-await app.replace(neighborhood, [courtyard, bikeCoop])
-console.log(app.get(notices).join(', '))
-await app.replace(neighborhood, [courtyard])
-console.log(app.get(notices).join(', '))
-await app.replace(neighborhood, [])
-```
+The four linked applications exercise the same change in each language.
+Two features share a resource. Removing one keeps the resource alive.
+Removing the last one releases it.
 
 Run any one of the following from the repository root.
 
@@ -168,58 +98,15 @@ gforth examples/forth/main.fs
 Load `libraries/forth/plankton.fs` once from your own program. The current
 implementation targets 64-bit Gforth and uses a fixed arena.
 
-### Check all four
-
-With Node 24, npm, Rust, Cargo and Gforth installed, run `npm ci` followed by
-`npm run apps`. npm supplies the Elm compiler. The [client check](tools/check-clients.mjs)
-builds in a fresh directory, excludes Lean tools from the search path and
-compares every output with the expected trace. The corresponding
-[CI job](.github/workflows/verify.yml) checks out only the native inputs and tools.
-
-## For maintainers
-
-[Lean](language) defines reference semantics and proves properties of the
-models. `npm run generate` regenerates the checked-in library code, including
-selection and lifecycle decisions, from those definitions. Handwritten native
-code supplies the public APIs and platform operations. `npm run check:generated`
-checks for drift. See [CONTRIBUTING.md](CONTRIBUTING.md) for toolchains and
-the [target guide](docs/targets.md) for adding another language.
-
-Measure ordered edits and peak resident memory on all four targets with
-`npm run bench`. Run `npm run bench:cleanup` to measure TypeScript and Rust
-registry replacements. Both write JSON to `reports/`. See the
-[measurement guide](docs/targets.md#process-memory) for workloads and units, and the
-[cleanup page comparison](docs/cleanup-measurements.md),
-[graph acquisition measurements](docs/acquisition-measurements.md)
-and [Studio plugin toggle results](docs/studio-acquisition.md).
-
-The [optional Lean DSL](language/PlanktonPrelude/Forms.lean) lets maintainers
-write reference clients, proofs and cross-language fixtures. Here are the
-same declarations in both spellings. Each pair is an alternative.
-
-| ASCII | Unicode | Meaning |
-| --- | --- | --- |
-| `facet panels : Panel via Prelude.collect` | `Σ panels : Panel via Prelude.collect` | Collect panel contributions |
-| `service editing : Document` | `★ editing : Document` | Declare a document service |
-| `factory paper : Document := openDoc()` | `⚙ paper : Document := openDoc()` | Acquire a document |
-| <code>[self &#124;- editing]</code> | `[self ↦ editing]` | Provide the factory’s instance |
-| `[panels <- page]` | `[panels ← page]` | Contribute a deferred value |
-| `group app [editor, sidebar]` | `≡ app [editor, sidebar]` | Compose extensions |
-| `slot sidebar [loud]` | `⊔ sidebar [loud]` | Hold replaceable children |
-| `~ paint(panels)` | `∿ paint(panels)` | Observe a live value |
-| `~! paint(panels)` | `∿! paint(panels)` | Require a subscription with cleanup |
-| `Panel -> Panels` | `Panel → Panels` | Specify a facet’s input and output types |
-
-A factory declares dependencies in its constructor arguments. In
-`factory editor : View := attach(paper) []`, the editor depends on
-`paper`. The platform decides how to track the lifetime of that resource.
-
-[Workspace.lean](language/Workspace.lean) proves that the ASCII and Unicode
-workspace examples elaborate to the same program. Its generated applications
-are test clients. They exercise the libraries alongside the independently
-written native examples above.
-
 ## Explore the model
+
+[Lean](language) defines the reference semantics and proves properties of the
+models. The native libraries combine generated algorithms with handwritten
+APIs and platform code. Conformance tests compare their behavior with Lean
+on finite cases.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to build the models, regenerate
+the libraries, or run the tests and benchmarks.
 
 - [When can a replacement reuse later siblings?](language/README.md#dynamic-checkpoint-reuse) See the [proof](language/Checkpoint.lean) and [counterexamples](language/CheckpointTests.lean).
 - [Cleanup across resources](language/README.md#cleanup-across-resources) and [replacement and rollback proofs](language/CleanupOrder.lean)
@@ -230,10 +117,6 @@ written native examples above.
 - [Open question · Incremental aggregation](docs/questions/001-incremental-aggregation.md)
 - [Open question · Retained children](docs/questions/002-branch-acquisition.md)
 - [Open question · Withdrawing dependent plugins](docs/questions/003-plugin-publication.md)
-
-Lean checks the reference models. Generated conformance traces give finite
-evidence for native implementations. They do not establish universal
-correctness of the emitters or foreign runtimes.
 
 ## Origins
 

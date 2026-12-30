@@ -1557,7 +1557,7 @@ absence and two token identities while a second scope stays pinned.
 
 ### Ownership at publication
 
-The [solar example](../README.md#one-registry-two-consumers) declares a
+The [solar example](../examples/typescript/main.ts) declares a
 single registry. Its two consumers depend on a single feed. Removing a
 consumer and adding another in one transaction must keep the feed live.
 

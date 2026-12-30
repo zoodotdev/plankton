@@ -55,6 +55,34 @@ the staging directory. Keep application fixtures separate. Run
 `sh language/generate-native.sh` stages the Rust and Elm libraries alongside
 test clients in disposable copies under `language/.lake/`.
 
+## Reference clients in Lean
+
+The [optional Lean DSL](language/PlanktonPrelude/Forms.lean) lets maintainers
+write reference clients, proofs and cross-language fixtures. Here are the
+same declarations in both spellings. Each pair is an alternative.
+
+| ASCII | Unicode | Meaning |
+| --- | --- | --- |
+| `facet panels : Panel via Prelude.collect` | `Σ panels : Panel via Prelude.collect` | Collect panel contributions |
+| `service editing : Document` | `★ editing : Document` | Declare a document service |
+| `factory paper : Document := openDoc()` | `⚙ paper : Document := openDoc()` | Acquire a document |
+| <code>[self &#124;- editing]</code> | `[self ↦ editing]` | Provide the factory’s instance |
+| `[panels <- page]` | `[panels ← page]` | Contribute a deferred value |
+| `group app [editor, sidebar]` | `≡ app [editor, sidebar]` | Compose extensions |
+| `slot sidebar [loud]` | `⊔ sidebar [loud]` | Hold replaceable children |
+| `~ paint(panels)` | `∿ paint(panels)` | Observe a live value |
+| `~! paint(panels)` | `∿! paint(panels)` | Require a subscription with cleanup |
+| `Panel -> Panels` | `Panel → Panels` | Specify a facet’s input and output types |
+
+A factory declares dependencies in its constructor arguments. In
+`factory editor : View := attach(paper) []`, the editor depends on
+`paper`. The platform decides how to track the lifetime of that resource.
+
+[Workspace.lean](language/Workspace.lean) proves that the ASCII and Unicode
+workspace examples elaborate to the same program. Its generated applications
+are test clients. They exercise the libraries alongside the independently
+written [native examples](README.md#run-an-application).
+
 ## Review evidence
 
 Include the smallest example that distinguishes the old behavior from the
@@ -69,6 +97,15 @@ large regressions. Absolute timings vary with machine load. Investigate a
 failure using the attached inputs, expected frames and actual output before
 changing any budget.
 
+The [native client check](tools/check-clients.mjs) builds in a fresh directory
+with Lean tools removed from the search path. It compares the output from
+each application against a shared trace. The corresponding CI job checks
+out only native inputs and tools.
+
+For benchmark workloads and units, see the [measurement guide](docs/targets.md#process-memory).
+Previous results cover [cleanup](docs/cleanup-measurements.md),
+[graph acquisition](docs/acquisition-measurements.md) and
+[Studio plugin toggles](docs/studio-acquisition.md).
 
 ## npm release candidate
 

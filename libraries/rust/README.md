@@ -21,7 +21,7 @@ Use one registry and reuse the same factory definition in each consumer's
 dependencies. Plankton retains the instance while any consumer needs it,
 including through atomic replacement. The last removal runs cleanup.
 Separate registries have independent lifetimes. See the
-[solar feed](../../README.md#one-registry-two-consumers).
+[solar feed](../../examples/rust/src/main.rs).
 
 ## Contracts
 
