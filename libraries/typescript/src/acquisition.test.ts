@@ -291,7 +291,10 @@ it('replays across stable overlaps but resumes on a different winner or removal'
       probes++
       return {}
     },
-    create: () => ({ items: [shared, contribute(facet, () => 'later')] }),
+    create: () => ({
+      exports: null,
+      items: [shared, contribute(facet, () => 'later')],
+    }),
   }
   await registry.configure([[body], later])
   await registry.replace(body, [shared])
@@ -319,7 +322,7 @@ it('detects a cycle unmasked by removing a shared winner and recovers on retry',
     get dependencies() {
       return { self: hidden }
     },
-    create: () => ({}),
+    create: () => ({ exports: null }),
   }
   await registry.configure([[body], slot([hidden])])
   await registry.replace(body, [winner])
