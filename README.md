@@ -28,18 +28,43 @@ panels produce more power than the block needs, the bike co-op posts a
 higher-priority notice under the same key, `marquee`. As clouds roll in,
 the co-op withdraws its notice and the original message reappears.
 
-All four programs print the same three lines.
+The courtyard and the bike co-op also use one solar feed. Each is a
+**scope** that can join or leave independently. One **lease** tracks
+the scopes using this feed. The examples simulate connecting and
+disconnecting by printing the actions returned by the library.
 
 ```text
+Courtyard joins | Solar feed connected
 Seed swap in the courtyard
+Bike co-op joins | Solar feed still live
 Surplus solar! Charge your bike for free
+Courtyard leaves | Solar feed still live
 Seed swap in the courtyard
+Bike co-op leaves | Solar feed disconnected
 ```
+
+The notice priority controls what appears on the board. The lease controls
+when to connect and disconnect. Even after the seed swap returns to the
+board, the bike co-op still needs the feed.
+
+| Library | Report whether a scope holds the lease |
+| --- | --- |
+| TypeScript | `feed.move(scope, present)` |
+| Rust | `feed.move_scope(scope, present)` |
+| Elm | `Lease.move scope present feed` |
+| Forth | `feed scope present lease-move` |
+
+Keep one lease per resource instance. TypeScript and Rust update it in
+place. Elm and Forth return the next state alongside the action. A scope
+can hold a lease only once. The host opens the resource on `start`, closes
+it on `stop`, and leaves it alone on `keep` or `idle`. The native examples
+report membership explicitly. The [Lean DSL](#for-maintainers) can also
+declare a lease on a factory for the scoped reference clients.
 
 Here is the TypeScript application’s core loop.
 
 ```ts
-import { contribute, Facet, Registry } from 'plankton'
+import { contribute, Facet, Lease, Registry } from 'plankton'
 
 const notices = new Facet('notices', (items: readonly string[]) => items)
 const seedSwap = contribute(notices, () => 'Seed swap in the courtyard', {
@@ -55,11 +80,32 @@ const freeCharging = contribute(
 )
 
 const app = new Registry()
+const feed = new Lease<string>()
+const status = {
+  start: 'connected',
+  keep: 'still live',
+  stop: 'disconnected',
+  idle: 'offline',
+}
+
+function move(scope: string, present: boolean) {
+  const action = feed.move(scope, present)
+  console.log(
+    `${scope} ${present ? 'joins' : 'leaves'} | Solar feed ${status[action]}`
+  )
+}
+
 try {
-  for (const extensions of [[seedSwap], [seedSwap, freeCharging], [seedSwap]]) {
+  for (const [scope, present, extensions] of [
+    ['Courtyard', true, [seedSwap]],
+    ['Bike co-op', true, [seedSwap, freeCharging]],
+    ['Courtyard', false, [seedSwap]],
+  ] as const) {
     await app.configure(extensions)
+    move(scope, present)
     console.log(app.get(notices).join(', '))
   }
+  move('Bike co-op', false)
 } finally {
   await app.dispose()
 }
@@ -110,7 +156,7 @@ implementation targets 64-bit Gforth and uses a fixed arena.
 With Node 24, npm, Rust, Cargo and Gforth installed, run `npm ci` followed by
 `npm run apps`. npm supplies the Elm compiler. The [client check](tools/check-clients.mjs)
 builds in a fresh directory, excludes Lean tools from the search path and
-compares every output with the expected three lines. The corresponding
+compares every output with the expected trace. The corresponding
 [CI job](.github/workflows/verify.yml) checks out only the native inputs and tools.
 
 ## For maintainers
@@ -137,12 +183,12 @@ same declarations in both spellings. Each pair is an alternative.
 | `slot sidebar [loud]` | `⊔ sidebar [loud]` | Hold replaceable children |
 | `~ paint(panels)` | `∿ paint(panels)` | Observe a live value |
 | `~! paint(panels)` | `∿! paint(panels)` | Require a subscription with cleanup |
-| `share connect` | `∞ connect` | Share a resource across scopes |
+| `lease connect` | `∞ connect` | Share a resource across scopes |
 | `Panel -> Panels` | `Panel → Panels` | Specify a facet’s input and output types |
 
 A factory declares dependencies in its constructor arguments. In
-`factory editor : View := attach(paper) share display []`, the editor
-depends on `paper`. The optional [`share display`](language/README.md#declaring-a-shared-resource)
+`factory editor : View := attach(paper) lease display []`, the editor
+depends on `paper`. The optional [`lease display`](language/README.md#declaring-a-shared-resource)
 controls how long the host keeps a display open for that editor instance.
 
 [Workspace.lean](language/Workspace.lean) proves that the ASCII and Unicode
@@ -152,6 +198,7 @@ written native examples above.
 
 ## Explore the model
 
+- [Lease generator](language/GenerateLeases.lean) and [first acquisition and last release proofs](language/SharedOwnership.lean)
 - [Language guide](language/README.md) and [platform requirements](language/Portability.lean)
 - [Facet-local order and ownership](language/README.md#facet-local-order-and-ownership) and [equivalence proofs](language/LocalEquivalence.lean)
 - [Stable ordering](language/StableOrder.lean) and [complexity bounds](language/Complexity.lean)
