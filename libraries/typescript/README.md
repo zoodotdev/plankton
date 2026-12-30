@@ -23,13 +23,13 @@ registry.get(panels) // ['search']
 await registry.dispose()
 ```
 
-## Leased factories
+## Shared dependencies
 
-`leasedFactory(value, connect)` creates a factory that shares one resource across
-registries. Reuse the same factory handle in every registry. The first
-published mount calls `connect` with the value. The final removal invokes
-the returned synchronous cleanup. No consumer has to maintain a count.
-Await each registry's disposal. See the [solar feed](../../README.md#declare-the-resource-once).
+Use one registry and reuse the same factory definition in each consumer's
+dependencies. Plankton retains the instance while any consumer needs it,
+including through atomic replacement. The last removal runs cleanup.
+Separate registries have independent lifetimes. See the
+[solar feed](../../README.md#one-registry-two-consumers).
 
 ## Primitives
 

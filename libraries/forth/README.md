@@ -6,11 +6,12 @@ shows how to use dictionary addresses as facet and binding identities.
 
 | Word | Stack effect | Behavior |
 | --- | --- | --- |
-| `leased-factory` | `acquire-xt -- row` | Create a reusable factory row. The acquisition word returns a cleanup execution token. |
-| `lease-scope` | `-- scope` | Allocate a board with no published factories |
-| `scope-publish` | `scope snapshot --` | Reconcile mounted factory rows and run first and last hooks |
-| `scope-close` | `scope --` | Remove all holders belonging to this scope |
-| `lease-move` | `holders scope present -- next action` | Start with zero holders. Pass a flag and carry the returned map forward. |
+| `new-registry` | `-- registry` | Start with one empty snapshot |
+| `resource-factory` | `registry acquire-xt -- token` | Register a resource. Acquire it on first demand. |
+| `factory` | `dependencies rows -- group` | Bundle a list of resource tokens with input rows |
+| `configure` | `registry groups --` | Replace all roots in one publication |
+| `registry@` | `registry -- snapshot` | Read the current snapshot |
+| `dispose-registry` | `registry --` | Remove all roots and release resources |
 | `initial` | `-- snapshot` | Start empty |
 | `input` | `handle token rank key value -- row` | Construct a contribution, with zero for an absent key |
 | `insert-first` | `snapshot row -- next` | Commit a front insertion |
@@ -20,7 +21,11 @@ shows how to use dictionary addresses as facet and binding identities.
 
 The [implementation notes](../../targets/forth/README.md) describe splice
 batches, the 128 MiB arena and the limits of snapshot ownership. Use nonnegative
-input handles. Negative handles are reserved for owner rows. Pass the same
-factory row to every snapshot that needs its resource. The acquire word
+input handles. Negative handles are reserved for owner rows. Build lists with
+`singleton` and `cons`, using zero for an empty list. Share a resource token
+by including it in the dependencies of multiple groups in its registry.
+This adapter supports direct dependencies from groups to resources. Each
+configuration rebuilds the rows and commits them together. Duplicate input
+handles reject the update before hooks run. The acquire word
 `( -- cleanup-xt )` and cleanup word `( -- )` must complete synchronously
-without throwing or publishing recursively. Close scopes before arena reuse.
+without throwing or publishing recursively. Dispose before arena reuse.

@@ -1,7 +1,7 @@
 port module Main exposing (main)
 
-import Plankton exposing (Extension(..))
-import Plankton.Lease as Lease
+import Plankton exposing (Extension(..), Factory(..))
+import Plankton.Lifecycle as Lifecycle
 import Plankton.Policy as Policy
 import Platform
 
@@ -13,47 +13,49 @@ type alias Notice =
     ( Int, Maybe String, () -> Maybe String )
 
 
-seedSwap : Extension (Lease.State () String) Notice
-seedSwap =
-    Binding ( 1, Just "marquee", \() -> Just "Seed swap in the courtyard" )
-
-
-freeCharging : Extension (Lease.State () String) Notice
-freeCharging =
-    Binding ( 0, Just "marquee", \() -> Just "Surplus solar! Charge your bike for free" )
-
-
 feed =
-    Mount (Lease.factory "solar" "Solar feed connected" "Solar feed disconnected")
+    Lifecycle.resource "solar" "Solar feed connected" "Solar feed disconnected"
 
 
-showBoard name items ( current, log ) =
-    Lease.configure name items current
+board : String -> Int -> String -> Extension (Lifecycle.State () String) Notice
+board key rank message =
+    Mount
+        (Factory
+            { key = key
+            , dependencies = [ feed ]
+            , create =
+                \_ ->
+                    Ok
+                        { state = Lifecycle.Local ()
+                        , children = [ Binding ( rank, Just "marquee", \() -> Just message ) ]
+                        }
+            }
+        )
+
+
+courtyard =
+    board "courtyard" 1 "Seed swap in the courtyard"
+
+
+bikeCoop =
+    board "bikes" 0 "Surplus solar! Charge your bike for free"
+
+
+publish roots ( current, log ) =
+    Lifecycle.configure roots current
         |> Result.map
             (\( next, effects ) ->
                 let
                     notices =
-                        Lease.registry name next
-                            |> Plankton.collect (\_ notice -> Just notice) Policy.effective
+                        Plankton.collect (\_ notice -> Just notice) Policy.effective next
                 in
-                ( next, log ++ effects ++ [ name ++ " | " ++ String.join ", " notices ] )
+                ( next, log ++ effects ++ notices )
             )
 
 
-closeBoard name ( current, log ) =
-    let
-        ( next, effects ) =
-            Lease.close name current
-    in
-    ( next, log ++ effects )
-
-
 day =
-    showBoard "Courtyard" [ feed, seedSwap ] ( Lease.session, [] )
-        |> Result.andThen (showBoard "Bike co-op" [ feed, seedSwap, freeCharging ])
-        |> Result.map (closeBoard "Courtyard")
-        |> Result.andThen (showBoard "Bike co-op" [ feed, seedSwap ])
-        |> Result.map (closeBoard "Bike co-op")
+    [ [ courtyard ], [ courtyard, bikeCoop ], [ courtyard ], [] ]
+        |> List.foldl (\roots -> Result.andThen (publish roots)) (Ok ( Plankton.empty, [] ))
 
 
 main : Program () () Never

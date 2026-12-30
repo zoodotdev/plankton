@@ -10,23 +10,20 @@ create marquee 0 ,
 
 : disconnect ( -- ) ." Solar feed disconnected" cr ;
 : connect ( -- cleanup ) ." Solar feed connected" cr ['] disconnect ;
-' connect leased-factory constant feed
 
 : main ( -- )
-  lease-scope { courtyard } lease-scope { bikes }
-  initial feed insert-first
-  1 notices Normal marquee ['] seed-swap input insert-first { morning }
-  courtyard morning scope-publish
-  ." Courtyard | " morning show-notices
+  new-registry { app }
+  app ['] connect resource-factory { feed }
+  feed singleton 1 notices Normal marquee ['] seed-swap input singleton factory { courtyard }
+  feed singleton 2 notices High marquee ['] free-charging input singleton factory { bikes }
 
-  morning 2 notices High marquee ['] free-charging input insert-first { midday }
-  bikes midday scope-publish
-  ." Bike co-op | " midday show-notices
-
-  courtyard scope-close
-  midday remove-first { evening }
-  bikes evening scope-publish
-  ." Bike co-op | " evening show-notices
-  bikes scope-close ;
+  app courtyard singleton configure
+  app registry@ show-notices
+  app bikes singleton courtyard cons configure
+  app registry@ show-notices
+  app courtyard singleton configure
+  app registry@ show-notices
+  app 0 configure
+  app dispose-registry ;
 
 main bye

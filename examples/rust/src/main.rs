@@ -1,4 +1,7 @@
-use plankton::{Binding, BindingOptions, Facet, Factory, Precedence, Registry, RegistryError};
+use plankton::{
+    Binding, BindingOptions, Dependencies, Facet, Factory, Instance, Precedence, Registry,
+    RegistryError, slot,
+};
 
 struct Notices;
 
@@ -23,31 +26,43 @@ fn notice(message: &'static str, precedence: Precedence) -> Binding {
 
 fn main() -> Result<(), RegistryError> {
     futures_lite::future::block_on(async {
-        let feed = Factory::leased("Solar feed", |&name| {
-            println!("{name} connected");
-            Ok(move || {
-                println!("{name} disconnected");
-                Ok(())
-            })
+        let feed = Factory::new(Dependencies::none(), |(), _| {
+            Ok(Instance::new(true).on_start_with_cleanup(|| {
+                println!("Solar feed connected");
+                Ok(|| {
+                    println!("Solar feed disconnected");
+                    Ok(())
+                })
+            }))
         });
-        let seed_swap = || notice("Seed swap in the courtyard", Precedence::Default).into();
-        let charging = notice("Surplus solar! Charge your bike for free", Precedence::High);
+        let courtyard = Factory::new(feed.dependency("solar"), |surplus, _| {
+            let message = if *surplus {
+                "Seed swap in the courtyard"
+            } else {
+                "Seed swap indoors"
+            };
+            Ok(Instance::new(()).with_children(vec![notice(message, Precedence::Default).into()]))
+        });
+        let bikes = Factory::new(feed.dependency("solar"), |surplus, _| {
+            let mut items = vec![];
+            if *surplus {
+                items.push(
+                    notice("Surplus solar! Charge your bike for free", Precedence::High).into(),
+                );
+            }
+            Ok(Instance::new(()).with_children(items))
+        });
 
-        let mut courtyard = Registry::new();
-        let mut bikes = Registry::new();
-        courtyard
-            .configure(vec![feed.clone().into(), seed_swap()])
+        let neighborhood = slot(vec![courtyard.clone().into()]);
+        let mut app = Registry::new();
+        app.configure(vec![neighborhood.clone().into()]).await?;
+        println!("{}", app.get::<Notices>().join(", "));
+        app.replace(&neighborhood, vec![courtyard.clone().into(), bikes.into()])
             .await?;
-        println!("Courtyard | {}", courtyard.get::<Notices>().join(", "));
-
-        bikes
-            .configure(vec![feed.clone().into(), seed_swap(), charging.into()])
-            .await?;
-        println!("Bike co-op | {}", bikes.get::<Notices>().join(", "));
-
-        courtyard.dispose().await?;
-        bikes.configure(vec![feed.into(), seed_swap()]).await?;
-        println!("Bike co-op | {}", bikes.get::<Notices>().join(", "));
-        bikes.dispose().await
+        println!("{}", app.get::<Notices>().join(", "));
+        app.replace(&neighborhood, vec![courtyard.into()]).await?;
+        println!("{}", app.get::<Notices>().join(", "));
+        app.replace(&neighborhood, vec![]).await?;
+        app.dispose().await
     })
 }

@@ -16,7 +16,7 @@ Application authors never need to install Lean or write a Lean program.
 | [Forth](libraries/forth) | `plankton.fs` for Gforth snapshots, ordered edits and ownership identities | [main.fs](examples/forth/main.fs) |
 
 These are local packages and source distributions. No registry download of
-Plankton is required. Platform capabilities vary. All four support factory leases.
+Plankton is required. Platform capabilities vary. All four track resource lifetimes.
 TypeScript and Rust provide live registries. Elm returns effects from pure
 state transitions. Gforth runs synchronous hooks on snapshot publication.
 
@@ -27,77 +27,97 @@ panels produce more power than the block needs, the bike co-op posts a
 higher-priority notice under the same key, `marquee`. As clouds roll in,
 the co-op withdraws its notice and the original message reappears.
 
-The courtyard and bike co-op each have a board. Both mount the same
-**leased factory** for a solar feed. The first board to mount it opens the
-feed. When the courtyard closes, the co-op keeps the connection alive.
-Changing its notice leaves the feed alone. Closing the last board runs the
-cleanup. The examples use log messages to simulate the connection.
+One registry holds the neighborhood. Two factories, the courtyard and
+bike co-op, both depend on the same solar feed. The application adds
+and removes factories. Plankton starts the feed on first use and runs its
+cleanup when the last consumer disappears. The example simulates the
+connection with log messages.
 
 ```text
 Solar feed connected
-Courtyard | Seed swap in the courtyard
-Bike co-op | Surplus solar! Charge your bike for free
-Bike co-op | Seed swap in the courtyard
+Seed swap in the courtyard
+Surplus solar! Charge your bike for free
+Seed swap in the courtyard
 Solar feed disconnected
 ```
 
-### Declare the resource once
+### One registry, two consumers
 
-| Library | Factory declaration | Scope lifetime |
+| Active factories | Visible notice | Solar feed |
 | --- | --- | --- |
-| [TypeScript](libraries/typescript/src/lease.ts) | `leasedFactory(value, connect)` | Configure and dispose a registry per board |
-| [Rust](libraries/rust/src/lease.rs) | `Factory::leased(value, connect)` | Clone the handle into each registry and await disposal |
-| [Elm](libraries/elm/src/Plankton/Lease.elm) | `Lease.factory "solar" start stop` | Configure and close named boards in one session |
-| [Gforth](libraries/forth/lease.fs) | `' connect leased-factory constant feed` | Publish snapshots into scopes and close the scopes |
+| Courtyard | Seed swap | Connect |
+| Courtyard and bike co-op | Free charging | Keep |
+| Courtyard | Seed swap | Keep |
+| Neither | None | Disconnect |
 
-The application supplies the connection behavior and decides when boards
-open and close. The library tracks which boards use the feed and decides
-when to run cleanup. TypeScript, Rust and Forth call the cleanup returned
-by the first acquisition. Elm returns the corresponding effect for the host
-to interpret. No application counts holders or handles lease actions.
+The marquee key decides which notice wins. Dependencies decide which
+resources stay alive. The courtyard still uses the feed while the bike co-op
+has the winning notice. No application counts references or opens a second
+registry. [Lean checks the ownership strategies](language/README.md#ownership-at-publication)
+at the boundary of each complete graph update.
 
-Reuse the same factory definition to share a resource. Elm identifies the
-definition by its stable key within a session. In the other three languages,
-creating two factories with identical hooks creates two independent resources.
-The [implementation notes](language/README.md#native-factory-leases) explain
-the lifetime and failure semantics.
-
-In TypeScript, `await using` closes the courtyard registry at the end of the
-inner block. The bike co-op registry lives until the module finishes.
+The TypeScript and Rust examples replace the children of a slot. Elm
+publishes successive immutable registry values and returns effects for the
+host. Gforth configures groups of owner and contribution rows in one batch.
+Here is the TypeScript application.
 
 ```ts
-import { contribute, Facet, leasedFactory, Registry } from 'plankton'
+import { contribute, Facet, factory, Registry, slot } from 'plankton'
 
 const notices = new Facet('notices', (items: readonly string[]) => items)
-const seedSwap = contribute(notices, () => 'Seed swap in the courtyard', {
-  key: 'marquee',
-})
-const freeCharging = contribute(
-  notices,
-  () => 'Surplus solar! Charge your bike for free',
-  {
-    key: 'marquee',
-    precedence: 'high',
-  }
-)
-
-const feed = leasedFactory('Solar feed', (name) => {
-  console.log(`${name} connected`)
-  return () => console.log(`${name} disconnected`)
+const solarFeed = factory({
+  create: () => ({
+    exports: { surplus: true },
+    start() {
+      console.log('Solar feed connected')
+      return () => console.log('Solar feed disconnected')
+    },
+  }),
 })
 
-await using bikes = new Registry()
-{
-  await using courtyard = new Registry()
-  await courtyard.configure([feed, seedSwap])
-  console.log('Courtyard |', courtyard.get(notices).join(', '))
+const courtyard = factory({
+  dependencies: { solarFeed },
+  create: ({ solarFeed }) => ({
+    items: [
+      contribute(
+        notices,
+        () =>
+          solarFeed.surplus
+            ? 'Seed swap in the courtyard'
+            : 'Seed swap indoors',
+        { key: 'marquee' }
+      ),
+    ],
+  }),
+})
 
-  await bikes.configure([feed, seedSwap, freeCharging])
-  console.log('Bike co-op |', bikes.get(notices).join(', '))
-}
+const bikeCoop = factory({
+  dependencies: { solarFeed },
+  create: ({ solarFeed }) => ({
+    items: solarFeed.surplus
+      ? [
+          contribute(
+            notices,
+            () => 'Surplus solar! Charge your bike for free',
+            {
+              key: 'marquee',
+              precedence: 'high',
+            }
+          ),
+        ]
+      : [],
+  }),
+})
 
-await bikes.configure([feed, seedSwap])
-console.log('Bike co-op |', bikes.get(notices).join(', '))
+const neighborhood = slot([courtyard])
+await using app = new Registry()
+await app.configure([neighborhood])
+console.log(app.get(notices).join(', '))
+await app.replace(neighborhood, [courtyard, bikeCoop])
+console.log(app.get(notices).join(', '))
+await app.replace(neighborhood, [courtyard])
+console.log(app.get(notices).join(', '))
+await app.replace(neighborhood, [])
 ```
 
 Run any one of the following from the repository root.
@@ -172,13 +192,11 @@ same declarations in both spellings. Each pair is an alternative.
 | `slot sidebar [loud]` | `⊔ sidebar [loud]` | Hold replaceable children |
 | `~ paint(panels)` | `∿ paint(panels)` | Observe a live value |
 | `~! paint(panels)` | `∿! paint(panels)` | Require a subscription with cleanup |
-| `lease connect` | `∞ connect` | Share a resource across scopes |
 | `Panel -> Panels` | `Panel → Panels` | Specify a facet’s input and output types |
 
 A factory declares dependencies in its constructor arguments. In
-`factory editor : View := attach(paper) lease display []`, the editor
-depends on `paper`. The optional [`lease display`](language/README.md#declaring-a-shared-resource)
-controls how long the host keeps a display open for that editor instance.
+`factory editor : View := attach(paper) []`, the editor depends on
+`paper`. The platform decides how to track the lifetime of that resource.
 
 [Workspace.lean](language/Workspace.lean) proves that the ASCII and Unicode
 workspace examples elaborate to the same program. Its generated applications
@@ -187,7 +205,7 @@ written native examples above.
 
 ## Explore the model
 
-- [Lease generator](language/GenerateLeases.lean) and [first acquisition and last release proofs](language/SharedOwnership.lean)
+- [Ownership equivalence proof](language/OwnershipEquivalence.lean) and [first acquisition and last release proofs](language/SharedOwnership.lean)
 - [Language guide](language/README.md) and [platform requirements](language/Portability.lean)
 - [Facet-local order and ownership](language/README.md#facet-local-order-and-ownership) and [equivalence proofs](language/LocalEquivalence.lean)
 - [Stable ordering](language/StableOrder.lean) and [complexity bounds](language/Complexity.lean)

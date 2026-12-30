@@ -34,9 +34,9 @@ function run(dir, command, ...args) {
   })
 }
 const expected = `Solar feed connected
-Courtyard | Seed swap in the courtyard
-Bike co-op | Surplus solar! Charge your bike for free
-Bike co-op | Seed swap in the courtyard
+Seed swap in the courtyard
+Surplus solar! Charge your bike for free
+Seed swap in the courtyard
 Solar feed disconnected
 `
 function check(name, output) {

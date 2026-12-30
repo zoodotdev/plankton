@@ -864,7 +864,7 @@ executions with Lean through mount, removal, restoration and unmount.
 
 Unicode and ASCII spellings can mix freely. [Workspace.lean](Workspace.lean)
 includes both complete versions and a Lean proof that they produce the same
-program. The words `facet`, `service`, `factory`, `lease`, `slot` and `group` become
+program. The words `facet`, `service`, `factory`, `slot` and `group` become
 keywords when the Plankton scope is open.
 
 | Form | ASCII | Meaning |
@@ -873,7 +873,6 @@ keywords when the Plankton scope is open.
 | `Σ f : I → O via c` | `facet f : I -> O via c` | A Facet. Apply `c` to the whole ordered sequence of inputs, including the empty sequence. |
 | `★ s : T` | `service s : T` | A Service. Exactly one provider makes it ready. Missing and conflicting providers remain observable. |
 | `⚙ x : T := make(a,b) []` | `factory x : T := make(a,b) []` | A Factory exporting T. Capture the exports of a and b in that order. Each registry shares the same mounted x across references. |
-| `∞ hook` | `lease hook` | Acquire a resource for the first view of an owner token and release it when the last view leaves. |
 | `∿ hook(f,s)` | `~ hook(f,s)` | Observe published inputs while the owner is mounted. |
 | `∿! hook(f,s)` | `~! hook(f,s)` | Require a subscription that returns cleanup. |
 | `⊔ x [a,b]` | `slot x [a,b]` | A Slot. Replacing its children retains x. |
@@ -1223,7 +1222,7 @@ which declaration introduces each requirement.
 | `@high` and other explicit priorities | Precedence |
 | `#"side"` | Binding keys |
 | `∿` | Observation after publication |
-| `∞` | Shared resources across scopes |
+| Scoped platform binding | Shared resources across scopes |
 | `∿!` | Observation after publication and subscription cleanup |
 | `≡` | Only what its contents need |
 
@@ -1322,102 +1321,69 @@ after trying sibling cleanups. [Tests](conformance/scopes.ts) compare each
 backend with 324 subscription histories and 729 six-step histories of
 absence and two token identities while a second scope stays pinned.
 
-### Native factory leases
+### Ownership at publication
 
-The [native applications](../README.md#declare-the-resource-once) use a
-resource factory as a stable identity shared by multiple boards. A factory
-mount in one registry is one holder, even when reachable along several
-paths. A retained mount contributes no new holder. A published removal or
-scope close relinquishes that holder. The same factory can start again after
-the pool drains.
+The [solar example](../README.md#one-registry-two-consumers) declares a
+single registry. Its two consumers depend on a single feed. Removing a
+consumer and adding another in one transaction must keep the feed live.
 
-[GenerateLeases.lean](GenerateLeases.lean) emits the holder sets, transition
-table, hook dispatch and native adapters. [SharedOwnership.lean](SharedOwnership.lean)
-proves `onChange_correct` for any set of holders and publication. Omitting
-unchanged scope memberships preserves the observable hook. `releaseOnlyLast`
-characterizes the final release over an arbitrary finite history. The native
-registry adapters and the effects hosts actually perform are tested separately.
-The proofs assume that publications correctly describe which scopes hold a
-resource and that acquisitions succeed.
+[OwnershipEquivalence.lean](OwnershipEquivalence.lean) describes each
+publication as the active roots and the factory identities reachable
+from each one. For any fixed factory identity it compares three strategies.
 
-- TypeScript and Rust use ordinary factory dependencies and post-publication
-  startup. A failed graph construction never starts a lease. Failed startup
-  removes the provisional holder and reports the error through the registry.
-  A failed mount needs removal and remount to retry in the same registry.
-  The factory exports the supplied value. Its synchronous hook opens a
-  resource associated with that value. Await registry disposal even on errors.
-- Elm's `Lease.configure` publishes only successful registries. A session
-  compares mounted factory states by key, including dependencies. Declare
-  a stable key for each resource and use `Lease.Local` for ordinary state.
-  Retain the returned session and interpret the effects in order. Close each
-  board with `Lease.close`. Discarding an Elm value cannot execute a cleanup.
-- Forth keeps snapshots pure until `scope-publish`. The adapter traverses the
-  published rows and compares distinct leased factories with the prior
-  publication. Only explicit leased rows count. Captured numeric identities
-  alone carry no hooks. Close scopes before resetting the arena. The callbacks
-  must be synchronous and infallible.
+1. **Reachability** checks whether any active root reaches the factory.
+2. **Pooled ownership** retains surviving holders, adds new holders and
+   observes whether the resulting holder set is empty.
+3. **Reference counting** counts the roots that need the resource and tests
+   whether that count is positive.
 
-These helpers cover shared resources associated with one stable factory.
-The reference client's versioned pools below can additionally distinguish
-multiple historical instances of the same named factory.
+`reconcile_correct` proves that the resulting set has exactly the requested
+members. `trace_equivalence` proves equality of the full start, keep, stop
+and idle traces for any finite publication history and any matching initial
+occupancy. `counted_equivalence` proves that the count-based trace also
+agrees, even with repeated references. This compares individual resources. It assumes correct dependency
+closures and stable identities. It leaves cross-resource ordering, host
+failures and the correctness of the native emitters to separate checks.
 
-### Declaring a shared resource
+The atomic boundary matters. If the courtyard alone holds the feed and the
+bike co-op takes over, publishing the removal before the addition yields
+`stop, start`. Publishing the complete replacement yields `keep`. A platform
+with several live versions must include roots from **all** of them. Looking
+only at the newest version would release resources that another view needs.
 
-[The shared workspace](Workspace.lean) marks each factory that needs a
-resource across views. Put `∞ hook` after the constructor and before any
-watcher. The ASCII spelling is `lease hook`.
+TypeScript and Rust already plan reachable factories and run ordinary
+startup and disposal hooks. [GenerateOwnership.lean](GenerateOwnership.lean)
+lowers the transition table for the snapshot platforms. Elm compares the
+mounted resource keys of successive registries and returns effects only for
+successful configurations. Gforth uses the resulting ownership counts in the
+published snapshot. Its current registry adapter rebuilds the row list per
+configuration. The lower-level ordered editor remains incremental.
+
+### Resource bindings in the scoped platform
+
+The [reference client](Workspace.lean) declares dependencies and observations.
 
 ```lean
-def sharedWorkspace := plankton% {
+plankton% {
   Σ panels : Panel via Prelude.collect
-  ⚙ paper : Document := openDoc() ∞ connect []
-  ⚙ editor : View := attach(paper) ∞ display ∿! paint(panels)
+  ⚙ paper : Document := openDoc() []
+  ⚙ editor : View := attach(paper) ∿! paint(panels)
     [panels ← page]
-  ⚙ outline : View := attach(paper) ∞ display
+  ⚙ outline : View := attach(paper)
     [panels ← headings @high]
   ⊔ sidebar [outline]
   ≡ app [editor, sidebar]
 }
 ```
 
-#### Does a factory depend on a lease?
+`scopedFixture` binds the host's `connect` operation to `openDoc` and
+`display` to `attach` for the versioned platform tests. Those bindings
+are internal metadata. The client syntax has no lease annotation.
+[WorkspaceHosts.lean](WorkspaceHosts.lean) checks the resulting host ports.
+The [TypeScript](leases.ts), [Rust](conformance/native-scoped.rs) and
+[Elm](platforms/Host.elm) hosts log the effects.
 
-A factory can have dependencies, a shared resource, both or neither.
-In `attach(paper)`, the editor depends on the paper. The dependency runs
-one way. The optional `lease display` asks the host to open a display
-for the editor instance. The constructor receives the paper. The pool
-keeps the cleanup returned by `display`.
-
-Suppose two windows in one session show the same editor instance.
-The first window opens its display. The second keeps it alive. If one
-window switches to a newer version with a different editor instance,
-that instance gets its own display. The old display closes when the
-last window leaves the old instance. Two different factories spelling
-`lease display` reuse the same host operation but have separate lifetimes.
-
-#### Where does `display` come from?
-
-Read `⚙ editor : View := attach(paper) ∞ display ∿! paint(panels)` in layers.
-
-| Layer | In this program |
-| --- | --- |
-| Lean embedding | `plankton% { … }` expands into a list of declarations. |
-| Prelude syntax | `Σ` declares a facet, `⚙` a factory, `∞` a shared lease, `∿!` a mandatory watcher, `←` a contribution, `⊔` a slot and `≡` a group. `via`, the brackets and `@high` are grammar too. |
-| Application declarations | `paper`, `editor`, `outline`, `panels`, `sidebar` and `app` name parts of this graph. |
-| Prelude | `Prelude.collect` supplies ordered aggregation and infers `List<Panel>`. |
-| Application types | `Document`, `View` and `Panel` are logical host types. |
-| Application operations | `openDoc`, `attach`, `page`, `headings`, `connect`, `display` and `paint` are supplied by the host. |
-| Reusable runtime | The registry, contribution selection, session, pool, version identities and watcher cleanup implement the language forms. |
-
-The prelude supplies the surface forms and pure list operations. The platform runtime owns
-resource scheduling and cleanup. The application chooses
-the name `display` and [offers its signature](WorkspaceHosts.lean) as
-`lease display(View)`. Its implementations in [TypeScript](leases.ts),
-[Rust](conformance/native-scoped.rs) and [Elm](platforms/Host.elm) describe
-opening and closing a view resource. The demo logs those events. The
-separate `paint` operation joins the panel text into a frame.
-
-The three annotations produce three pool bindings and two host signatures.
+The two constructor rules produce three pool bindings and two host signatures.
 The two views use the same `display(View) → Cleanup` operation on distinct
 owner tokens. `connect(Document) → Cleanup` follows the paper. The editor's
 `paint` watcher runs separately in every open view. The example
@@ -1497,7 +1463,7 @@ hooks and explicit session boundaries. This exercise covers published
 versions, with no automatic tracking of unrelated external writes. The
 TypeScript failure and rollback tests do not establish native error handling.
 The original Rust Signals and Elm Snapshots adapters keep their original
-contracts and reject `∞`.
+contracts and reject cross-scope resource bindings.
 
 Run `sh check-platforms.sh` first. Then `sh check-shared.sh` reruns the
 focused comparison against its prepared dependencies and fixtures.
@@ -1805,7 +1771,7 @@ graph must still pass name and dependency checks.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Original `∿ paint(panels)` | Links | Links | Links | Links | Links | Links | Links | Links |
 | Stronger `∿! paint(panels)` | Links | Rejected | Links | Rejected | Links | Links | Rejected | Links |
-| Shared workspace `∞` | Rejected | Rejected | Rejected | Rejected | Rejected | Rejected | Rejected | Links |
+| Scoped workspace fixture | Rejected | Rejected | Rejected | Rejected | Rejected | Rejected | Rejected | Links |
 
 Try `lake env lean --run Main.lean elm --subscription`. The linker reports
 `editor needs subscriptions with cleanup` before emission. No target language
