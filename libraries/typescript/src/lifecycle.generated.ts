@@ -102,31 +102,48 @@ export function disposalOrder<T extends Owner>(
   // Only a rejected draft may have contradictory ownership and capture edges.
   // Map insertion follows acquisition, so its reverse still respects captures.
   let cyclic = false
+  // Captures are already ordered. An earlier child can require reordering.
+  let conflict = false
+  function children(
+    items: readonly Extension[],
+    emit: (child: Key) => void,
+    groups = new Set<Extension>()
+  ): void {
+    for (const item of items) {
+      if ('create' in item) {
+        emit(itemKey(item))
+      } else if (!('install' in item) && !groups.has(item)) {
+        groups.add(item)
+        children(item, emit, groups)
+      }
+    }
+  }
+  const seen = new Set<Key>()
+  function check(child: Key): void {
+    if (seen.has(child)) {
+      conflict = true
+    }
+  }
+  for (const [key, value] of mounted) {
+    seen.add(key)
+    if (!conflict && value.children.length) {
+      children(value.children, check)
+    }
+  }
+  if (!conflict) {
+    return [...mounted.values()].reverse()
+  }
   const before = new Map<Key, Set<Key>>()
   function precedes(first: Key, second: Key): void {
     const entries = before.get(second) ?? new Set()
     entries.add(first)
     before.set(second, entries)
   }
-  function children(
-    items: readonly Extension[],
-    key: Key,
-    groups = new Set<Extension>()
-  ): void {
-    for (const item of items) {
-      if ('create' in item) {
-        precedes(itemKey(item), key)
-      } else if (!('install' in item) && !groups.has(item)) {
-        groups.add(item)
-        children(item, key, groups)
-      }
-    }
-  }
   for (const [key, value] of mounted) {
     for (const dependency of value.dependencies.values()) {
       precedes(key, dependency.key)
     }
-    children(value.children, key)
+    children(value.children, (child) => precedes(child, key))
   }
   const result: T[] = []
   const active = new Set<Key>()

@@ -11,7 +11,8 @@ private def graph : Plankton.TypeScript.GraphEmitter where
   factoryTest := "'create' in item"
   bindingTest := "'install' in item"
   dependencies := .loop (.each "[name,dependency]" "Object.entries(item.dependencies ?? {})")
-    (invoke "visit(dependency, [...path, ['dependencies', name]])")
+    (guardIf "!completed.has(itemKey(dependency))"
+      (invoke "visit(dependency, [...path, ['dependencies', name]])"))
   members := .loop (.indexed "child" "index" "item")
     (invoke "visit(child, [...path, ['items', index]])")
   onFactory := .append "result" "{item, path}"

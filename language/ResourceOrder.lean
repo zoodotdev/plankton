@@ -158,4 +158,60 @@ theorem replacement {deps ids cache old next} (reg : Registered deps ids)
       (retiring (order .retire (ids.filter (expand cache old).contains)) (expand cache next)) :=
   retirement reg (ok.demand before).1 (ok.demand before).2 (ok.demand after).2
 
+/-- A child edge points from the child to its owner for release. The scan
+has already seen the owner. A child in that prefix needs the full planner. -/
+def scan (children : Edges) (seen : List Nat) : List Nat → Bool
+  | [] => true
+  | owner :: rest =>
+    let registered := owner :: seen
+    !(children.any fun (child,parent) => parent == owner && registered.contains child) &&
+      scan children registered rest
+
+def aligned (children : Edges) (ids : List Nat) : Prop :=
+  ∀ l owner r child, ids = l ++ owner :: r → (child,owner) ∈ children →
+    (owner :: l).contains child = false
+
+theorem scanAligned {children ids} (ok : scan children [] ids = true) :
+    aligned children ids := by
+  intro l owner r child cut edge
+  subst ids
+  suffices ∀ seen, scan children seen (l ++ owner :: r) = true →
+      (owner :: l ++ seen).contains child = false from by simpa using this [] ok
+  clear ok
+  induction l with
+  | nil =>
+    intro seen h
+    have no := (Bool.and_eq_true_iff.mp h).1
+    cases bad : (owner :: seen).contains child with
+    | false => exact bad
+    | true =>
+      have yes : children.any (fun (c,p) => p == owner && (owner :: seen).contains c) = true :=
+        List.any_eq_true.mpr ⟨(child,owner),edge,by simpa using bad⟩
+      simp only [yes, Bool.not_true, Bool.false_eq_true] at no
+  | cons a rest ih =>
+    intro seen h
+    have skip := ih (a :: seen) (Bool.and_eq_true_iff.mp h).2
+    simp at skip ⊢
+    grind
+
+/-- Missing children of a failed draft have no release hook. -/
+theorem fastOrder {deps children ids} (h : Acquired deps ids)
+    (owners : ∀ c p, (c,p) ∈ children → p ∈ ids) (ok : aligned children ids) :
+    Ordered (active (deps ++ children) ids) (order .retire ids) := by
+  apply Acquired.reverse
+  · refine ⟨h.unique, ?_⟩
+    intro a b edge ha
+    rcases List.mem_append.mp (List.mem_filter.mp edge).1 with dep | child
+    · exact h.ready a b dep ha
+    obtain ⟨l,r,cut⟩ := List.mem_iff_append.mp (owners a b child)
+    have outside : a ∉ b :: l := by simpa using ok l b r a cut child
+    have later : a ∈ r := by
+      simp [cut] at ha
+      simp at outside
+      exact (ha.resolve_left outside.2).resolve_left outside.1
+    obtain ⟨xs,ys,e⟩ := List.mem_iff_append.mp later
+    exact ⟨l ++ b :: xs,ys,by simp [cut,e],by simp⟩
+  · intro a b edge
+    simpa using (List.mem_filter.mp edge).2
+
 end Plankton.ResourceOrder

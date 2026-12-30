@@ -61,3 +61,40 @@ fn simultaneous_handoff_does_not_restart_the_common_dependency() {
         assert_eq!(*trace.borrow(), ["start", "stop"]);
     });
 }
+
+#[test]
+fn dynamic_child_precedes_owner_even_when_registered_first() {
+    futures_lite::future::block_on(async {
+        for earlier in [false, true] {
+            let trace = Rc::new(RefCell::new(Vec::new()));
+            let events = trace.clone();
+            let child = Factory::new(Dependencies::none(), move |(), _| {
+                let events = events.clone();
+                Ok(Instance::new(()).on_dispose(move || {
+                    events.borrow_mut().push("child");
+                    Ok(())
+                }))
+            });
+            let events = trace.clone();
+            let nested = child.clone();
+            let parent = Factory::new(Dependencies::none(), move |(), _| {
+                let events = events.clone();
+                Ok(Instance::new(())
+                    .with_children(vec![nested.clone().into()])
+                    .on_dispose(move || {
+                        events.borrow_mut().push("parent");
+                        Ok(())
+                    }))
+            });
+            let mut app = Registry::new();
+            let roots = if earlier {
+                vec![child.into(), parent.into()]
+            } else {
+                vec![parent.into()]
+            };
+            app.configure(roots).await.unwrap();
+            app.dispose().await.unwrap();
+            assert_eq!(*trace.borrow(), ["child", "parent"]);
+        }
+    });
+}

@@ -69,6 +69,7 @@ type Registry state contribution
     = Registry
         { roots : List (Extension state contribution)
         , mounted : Dict String (Mounted state contribution)
+        , registered : List String
         , contributions : List contribution
         , nextId : Int
         }
@@ -76,7 +77,7 @@ type Registry state contribution
 
 empty : Registry state contribution
 empty =
-    Registry { roots = [], mounted = Dict.empty, contributions = [], nextId = 0 }
+    Registry { roots = [], mounted = Dict.empty, registered = [], contributions = [], nextId = 0 }
 
 
 {-| Dependencies receive their instance IDs before their consumers.
@@ -84,11 +85,7 @@ Retained factories keep both their IDs and their captured dependencies.
 -}
 acquisitionOrder : Registry state contribution -> List String
 acquisitionOrder (Registry current) =
-    current.mounted
-        |> Dict.values
-        |> List.map .id
-        |> List.sortBy (\(InstanceId _ stamp) -> stamp)
-        |> List.map (\(InstanceId key _) -> key)
+    current.registered
 
 
 mountedStates : Registry state contribution -> Dict String state
@@ -146,6 +143,7 @@ find ((InstanceId key _) as id) mounted =
 
 type alias Draft state contribution =
     { mounted : Dict String (Mounted state contribution)
+    , newest : List String
     , reversedContributions : List contribution
     , nextId : Int
     }
@@ -177,6 +175,7 @@ construct ((Factory definition) as factory) draft =
                 ( mounted
                 , { draft
                     | mounted = Dict.insert definition.key mounted draft.mounted
+                    , newest = definition.key :: draft.newest
                     , nextId = draft.nextId + 1
                   }
                 )

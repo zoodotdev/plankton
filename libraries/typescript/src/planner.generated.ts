@@ -35,7 +35,9 @@ export function traverse(
       for (const [name, dependency] of Object.entries(
         item.dependencies ?? {}
       )) {
-        visit(dependency, [...path, ['dependencies', name]])
+        if (!completed.has(itemKey(dependency))) {
+          visit(dependency, [...path, ['dependencies', name]])
+        }
       }
       result.push({ item, path })
     } else if ('install' in item) {

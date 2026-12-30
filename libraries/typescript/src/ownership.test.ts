@@ -145,3 +145,29 @@ it('prioritizes constructor captures when a failed draft also owns its dependenc
   expect(events).toEqual(['board', 'feed'])
   await app.dispose()
 })
+
+it.each([false, true])(
+  'releases a dynamic child before its owner (child registered first = %s)',
+  async (earlier) => {
+    const events: string[] = []
+    const child = factory({
+      create: () => ({
+        dispose() {
+          events.push('child')
+        },
+      }),
+    })
+    const parent = factory({
+      create: () => ({
+        items: [[child]],
+        dispose() {
+          events.push('parent')
+        },
+      }),
+    })
+    const app = new Registry()
+    await app.configure(earlier ? [child, parent] : [parent])
+    await app.dispose()
+    expect(events).toEqual(['child', 'parent'])
+  }
+)

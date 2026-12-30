@@ -51,6 +51,11 @@ def Rule.run (test : Test → Bool) : Rule → Action
   | .stop a => a
   | .guard t yes no => if test t then yes.run test else no.run test
 
+/-- Completed dependencies outside the active path need no recursive visit. -/
+theorem registeredSkip (shadow : Bool) :
+    visitRule.run (fun | .shadowed => shadow | .active => false | .completed => true) = .skip := by
+  cases shadow <;> rfl
+
 def decideVisit (shadowed active completed : Bool) :=
   visitRule.run fun
     | .shadowed => shadowed

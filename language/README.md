@@ -955,6 +955,14 @@ original objects and structured occurrence paths. The [public facade](../librari
 owns the error class and signature. The registry still resolves dynamically
 acquired children, verifies captured factory identity and manages lifetimes.
 
+A dependency already completed in this plan needs no recursive visit.
+`registeredSkip` proves that the guard tree skips such a key outside the
+active path, even if another definition won. TypeScript and Rust check
+completion before allocating a dependency path. Elm checks ancestry as
+well, since a mounted parent can still be visiting its children. Unknown
+dependencies still require discovery. Registering a factory here means
+encountering it in a draft, so applications can supply roots in any order.
+
 For any successful reference traversal, Lean proves the following.
 
 * `sound` preserves prior completions, keeps active keys separate, and covers
@@ -1060,10 +1068,30 @@ any effects run. Gforth hooks must complete synchronously without throwing.
 [ResourceOrder.lean](ResourceOrder.lean) specializes the lifecycle schedule
 to snapshot passes. `sameHooks` proves that the managed membership predicates
 select the same starts and stops as the ownership transition table. Elm
-walks planner output. Gforth walks declarations. TypeScript and Rust use
-the same traversal direction for fallback rollback when a lifetime cycle
-prevents planning. Their normal cleanup still orders dynamic child edges
-as well as dependencies. Independent siblings can differ in order.
+keeps the previous registration list filtered to retained keys and appends
+fresh keys in construction order. Reordering roots leaves surviving instance
+IDs in place. Removing and later remounting a key gives it a fresh position.
+This removes sorting by instance ID at the cost of storing a list and
+checking retained keys against the new dictionary on publication.
+
+TypeScript and Rust register each instance after its dependencies and before
+visiting its dynamic children. For a draft ordered `[grid, board, display]`,
+where the board captures the grid and constructs the display, reversing
+the draft already supplies `[display, board, grid]`. The generated code
+checks child keys against the registration prefix including the owner.
+If no child is in that prefix, it skips building the release graph and
+running the second traversal. `scanAligned` and `fastOrder` prove that
+the scan suffices for both edge kinds given a dependency-first draft.
+The proof concerns the order of mounted instances. Native group traversal
+and key selection still need conformance tests.
+
+A draft ordered `[display, grid, board]` can also be valid if the board
+adopts an existing display. Reversing would stop the board too early.
+An earlier child triggers the full release planner, including lifetime
+cycle checks. That case pays for both the scan and the planner.
+A failed draft with contradictory edges still unwinds in reverse
+acquisition order to protect captures. Elm preserves its existing
+dependency ordering without imposing managed child ownership.
 
 Gforth allocates fresh tokens and accepts only earlier dependencies in the
 same registry. `Registered.ready` proves this yields a dependency-first

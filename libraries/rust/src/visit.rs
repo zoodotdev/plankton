@@ -20,6 +20,9 @@ impl Plan {
                 } else {
                     self.active.push((key.clone(), path.clone()));
                     for edge in &item.0.edges {
+                        if self.complete.contains(&edge.item.key()) {
+                            continue;
+                        }
                         self.factory(
                             &edge.item,
                             path.at(PathStep::Dependency(edge.name.clone())),

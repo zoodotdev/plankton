@@ -68,6 +68,7 @@ private def rustVisit :=
       " ++ visitor true "
         self.active.push((key.clone(), path.clone()));
         for edge in &item.0.edges {
+          if self.complete.contains(&edge.item.key()) { continue; }
           self.factory(&edge.item, path.at(PathStep::Dependency(edge.name.clone())), selected)?;
         }
         self.active.pop();
@@ -117,6 +118,19 @@ private def rustLifecycle (code : Script String) :=
   }
   impl Draft {
     fn disposal_order(&self) -> Result<Vec<FactoryKey>, RegistryError> {
+      // Captures precede their consumers. Only a child already in the
+      // registration prefix can invalidate the reverse traversal.
+      let mut seen = HashSet::new();
+      let mut children = Vec::new();
+      let aligned = self.order.iter().all(|key| {
+        seen.insert(key);
+        children.clear();
+        self.add_children(&self.mounted[key].children, &mut children);
+        !children.iter().any(|child| seen.contains(child))
+      });
+      if aligned {
+        return Ok(self.order.iter()" ++ ResourceOrder.traversal .retire "" ".rev()" ++ ".cloned().collect());
+      }
       let mut before = HashMap::<FactoryKey, Vec<FactoryKey>>::new();
       for key in &self.order {
         let mounted = &self.mounted[key];
@@ -258,7 +272,7 @@ private def elmExpand := r#"
                     path =
                         Set.insert definition.key ancestors
                 in
-                visitAll previous path (List.map Mount definition.dependencies) draft
+                visitDependencies previous path definition.dependencies draft
                     |> Result.andThen (acquire selected retained)
                     |> Result.andThen
                         (\( mounted, withInstance ) ->
@@ -278,12 +292,15 @@ private def elmRegistry (code : Script String) :=
 configure : List (Extension state contribution) -> Registry state contribution -> Result Error (Registry state contribution)
 configure roots (Registry registry) =
     visitAll registry.mounted Set.empty roots
-        { mounted = Dict.empty, reversedContributions = [], nextId = registry.nextId }
+        { mounted = Dict.empty, newest = [], reversedContributions = [], nextId = registry.nextId }
         |> "# ++ code.publish ++ r#"
             (\draft ->
                 Registry
                     { roots = roots
                     , mounted = draft.mounted
+                    , registered =
+                        List.filter (\key -> Dict.member key draft.mounted) registry.registered
+                            ++ List.reverse draft.newest
                     , contributions = List.reverse draft.reversedContributions
                     , nextId = draft.nextId
                     }
@@ -300,6 +317,20 @@ replace ((InstanceId key _) as id) children (Registry registry) =
                     (Registry { registry | mounted = Dict.insert key "# ++
                     replaceChildren true "owner" "{ owner | children = children }" ++ r#" registry.mounted })
             )
+
+
+-- Ancestors can already be mounted while their children are being built.
+-- A completed dependency can be skipped only outside that active path.
+visitDependencies previous ancestors dependencies draft =
+    let
+        step ((Factory definition) as dependency) current =
+            if Dict.member definition.key current.mounted && not (Set.member definition.key ancestors) then
+                Ok current
+
+            else
+                visit previous ancestors (Mount dependency) current
+    in
+    List.foldl (\dependency -> Result.andThen (step dependency)) (Ok draft) dependencies
 
 
 visitAll :

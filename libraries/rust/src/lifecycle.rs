@@ -38,6 +38,19 @@ fn cleanup_order(
 }
 impl Draft {
     fn disposal_order(&self) -> Result<Vec<FactoryKey>, RegistryError> {
+        // Captures precede their consumers. Only a child already in the
+        // registration prefix can invalidate the reverse traversal.
+        let mut seen = HashSet::new();
+        let mut children = Vec::new();
+        let aligned = self.order.iter().all(|key| {
+            seen.insert(key);
+            children.clear();
+            self.add_children(&self.mounted[key].children, &mut children);
+            !children.iter().any(|child| seen.contains(child))
+        });
+        if aligned {
+            return Ok(self.order.iter().rev().cloned().collect());
+        }
         let mut before = HashMap::<FactoryKey, Vec<FactoryKey>>::new();
         for key in &self.order {
             let mounted = &self.mounted[key];

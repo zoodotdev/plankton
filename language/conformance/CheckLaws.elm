@@ -39,6 +39,9 @@ check cases =
     if cases.subscription then
         Just "Snapshot tests require a sampling platform"
 
+    else if not checkRegistration then
+        Just "Registration order changed on reuse or remount"
+
     else if not checkCleanupOrder then
         Just "Resource effects did not follow constructor dependencies"
 
@@ -392,3 +395,33 @@ checkCleanupOrder =
         |> Result.map Tuple.second
     )
         == Ok [ "+grid", "+feed", "+board", "-board", "-feed", "-grid" ]
+
+
+checkRegistration =
+    let
+        child =
+            Lifecycle.resource "child" "+child" "-child"
+
+        parent =
+            Factory
+                { key = "parent"
+                , dependencies = []
+                , create = \_ -> Ok { state = Lifecycle.Local (), children = [ Mount child ] }
+                }
+
+        other =
+            Lifecycle.resource "other" "+other" "-other"
+
+        update roots =
+            Plankton.configure roots
+    in
+    (update [ Mount parent, Mount other ] Plankton.empty
+        |> Result.andThen (update [ Mount other, Mount parent ])
+        |> Result.andThen
+            (\current ->
+                update [ Mount other ] current
+                    |> Result.andThen (update [ Mount parent, Mount other ])
+                    |> Result.map (\final -> ( Plankton.acquisitionOrder current, Plankton.acquisitionOrder final ))
+            )
+    )
+        == Ok ( [ "parent", "child", "other" ], [ "other", "parent", "child" ] )

@@ -40,21 +40,30 @@ private def signalOps : Driver .managed where
            "), {error,message:'Acquisition and rollback failed'})"))
   }
 
-private def order := block [
-  lifetimeEdges "Key",
-  .procedure "children" "items:readonly Extension[],key:Key,groups=new Set<Extension>()"
-    (.loop (.each "item" "items") (.branch "'create' in item" (edge .child "key" "itemKey(item)")
-      (guardIf "!('install' in item) && !groups.has(item)" (block [
-        .insert "groups" "item", invoke "children(item,key,groups)"])))),
-  .loop (.each "[key,value]" "mounted") (block [
-    .loop (.each "dependency" "value.dependencies.values()") (edge .dependency "key" "dependency.key"),
-    invoke "children(value.children,key)"]),
-  .alloc "result" (.buffer "T"),
-  disposal "Key" "mounted" "active" "complete"
-    (block [guardIf "strict" (.raise "new Error('Cyclic Factory lifetimes')"), .assign "cyclic" "true", .exit ""])
-    (block [.bind "value" "mounted.get(key)", guardIf "value" (.append "result" "value")]),
-  .exit ("cyclic ? " ++ Plankton.ResourceOrder.traversal .rollback
-    "[...mounted.values()]" "[...mounted.values()].reverse()" ++ " : result")]
+private def order :=
+  let (first, second) := precedence .child "key" "child"
+  block [
+    .procedure "children" "items:readonly Extension[],emit:(child:Key)=>void,groups=new Set<Extension>()"
+      (.loop (.each "item" "items") (.branch "'create' in item" (invoke "emit(itemKey(item))")
+        (guardIf "!('install' in item) && !groups.has(item)" (block [
+          .insert "groups" "item", invoke "children(item,emit,groups)"])))),
+    .alloc "seen" (.members "Key"),
+    .procedure "check" "child:Key" (guardIf "seen.has(child)" (.assign "conflict" "true")),
+    .loop (.each "[key,value]" "mounted") (block [
+      .insert "seen" "key",
+      guardIf "!conflict && value.children.length" (invoke "children(value.children,check)")]),
+    guardIf "!conflict" (.exit (Plankton.ResourceOrder.traversal .retire
+      "[...mounted.values()]" "[...mounted.values()].reverse()")),
+    lifetimeEdges "Key",
+    .loop (.each "[key,value]" "mounted") (block [
+      .loop (.each "dependency" "value.dependencies.values()") (edge .dependency "key" "dependency.key"),
+      invoke s!"children(value.children, child => precedes({first},{second}))"]),
+    .alloc "result" (.buffer "T"),
+    disposal "Key" "mounted" "active" "complete"
+      (block [guardIf "strict" (.raise "new Error('Cyclic Factory lifetimes')"), .assign "cyclic" "true", .exit ""])
+      (block [.bind "value" "mounted.get(key)", guardIf "value" (.append "result" "value")]),
+    .exit ("cyclic ? " ++ Plankton.ResourceOrder.traversal .rollback
+      "[...mounted.values()]" "[...mounted.values()].reverse()" ++ " : result")]
 
 private def reconcile (code : Script Code) := block [
   .bind "{release}" "host", invoke "host.begin()",
@@ -119,6 +128,8 @@ export function disposalOrder<T extends Owner>(mounted: ReadonlyMap<Key, T>, str
   // Only a rejected draft may have contradictory ownership and capture edges.
   // Map insertion follows acquisition, so its reverse still respects captures.
   let cyclic = false
+  // Captures are already ordered. An earlier child can require reordering.
+  let conflict = false
   " ++ order.ts ++ "
 }
 

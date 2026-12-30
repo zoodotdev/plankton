@@ -70,6 +70,7 @@ type Registry state contribution
     = Registry
         { roots : List (Extension state contribution)
         , mounted : Dict String (Mounted state contribution)
+        , registered : List String
         , contributions : List contribution
         , nextId : Int
         }
@@ -77,7 +78,7 @@ type Registry state contribution
 
 empty : Registry state contribution
 empty =
-    Registry { roots = [], mounted = Dict.empty, contributions = [], nextId = 0 }
+    Registry { roots = [], mounted = Dict.empty, registered = [], contributions = [], nextId = 0 }
 
 
 {-| Dependencies receive their instance IDs before their consumers.
@@ -85,11 +86,7 @@ Retained factories keep both their IDs and their captured dependencies.
 -}
 acquisitionOrder : Registry state contribution -> List String
 acquisitionOrder (Registry current) =
-    current.mounted
-        |> Dict.values
-        |> List.map .id
-        |> List.sortBy (\(InstanceId _ stamp) -> stamp)
-        |> List.map (\(InstanceId key _) -> key)
+    current.registered
 
 
 mountedStates : Registry state contribution -> Dict String state
@@ -147,6 +144,7 @@ find ((InstanceId key _) as id) mounted =
 
 type alias Draft state contribution =
     { mounted : Dict String (Mounted state contribution)
+    , newest : List String
     , reversedContributions : List contribution
     , nextId : Int
     }
@@ -178,6 +176,7 @@ construct ((Factory definition) as factory) draft =
                 ( mounted
                 , { draft
                     | mounted = Dict.insert definition.key mounted draft.mounted
+                    , newest = definition.key :: draft.newest
                     , nextId = draft.nextId + 1
                   }
                 )
@@ -188,12 +187,15 @@ construct ((Factory definition) as factory) draft =
 configure : List (Extension state contribution) -> Registry state contribution -> Result Error (Registry state contribution)
 configure roots (Registry registry) =
     visitAll registry.mounted Set.empty roots
-        { mounted = Dict.empty, reversedContributions = [], nextId = registry.nextId }
+        { mounted = Dict.empty, newest = [], reversedContributions = [], nextId = registry.nextId }
         |> Result.map
             (\draft ->
                 Registry
                     { roots = roots
                     , mounted = draft.mounted
+                    , registered =
+                        List.filter (\key -> Dict.member key draft.mounted) registry.registered
+                            ++ List.reverse draft.newest
                     , contributions = List.reverse draft.reversedContributions
                     , nextId = draft.nextId
                     }
@@ -209,6 +211,20 @@ replace ((InstanceId key _) as id) children (Registry registry) =
                 configure registry.roots
                     (Registry { registry | mounted = Dict.insert key { owner | children = children } registry.mounted })
             )
+
+
+-- Ancestors can already be mounted while their children are being built.
+-- A completed dependency can be skipped only outside that active path.
+visitDependencies previous ancestors dependencies draft =
+    let
+        step ((Factory definition) as dependency) current =
+            if Dict.member definition.key current.mounted && not (Set.member definition.key ancestors) then
+                Ok current
+
+            else
+                visit previous ancestors (Mount dependency) current
+    in
+    List.foldl (\dependency -> Result.andThen (step dependency)) (Ok draft) dependencies
 
 
 visitAll :
@@ -253,7 +269,7 @@ visit previous ancestors extension draft =
                     path =
                         Set.insert definition.key ancestors
                 in
-                visitAll previous path (List.map Mount definition.dependencies) draft
+                visitDependencies previous path definition.dependencies draft
                     |> Result.andThen (acquire selected retained)
                     |> Result.andThen
                         (\( mounted, withInstance ) ->
