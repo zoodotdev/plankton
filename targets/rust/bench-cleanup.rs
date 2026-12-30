@@ -6,7 +6,7 @@ fn main() {
         .skip(1)
         .map(|s| s.parse().unwrap())
         .collect();
-    let (size, changed, retained, fallback) = (args[0], args[1], args[2], args[3]);
+    let (size, changed, retained, grouped) = (args[0], args[1], args[2], args[3]);
     futures_lite::future::block_on(async {
         let starts = Rc::new(Cell::new(0usize));
         let stops = Rc::new(Cell::new(0usize));
@@ -34,7 +34,7 @@ fn main() {
         let owner = slot(left.clone());
         let mut roots = children(size - changed - retained - 1);
         roots.insert(roots.len() / 2, owner.clone().into());
-        if fallback != 0 {
+        if grouped != 0 {
             roots.push(Vec::<plankton_rust::Extension>::new().into());
         }
         let mut app = Registry::new();

@@ -131,8 +131,9 @@ installed dependencies. It executes code from the specified commit.
 
 Each fresh process alternates two disjoint sets of leaf factories under
 a single slot in the middle of a registry. The reported size includes
-the slot and any retained children shared by both sets. The fallback
-case adds an empty root group to force full traversal. Each case checks start and cleanup counts after disposal.
+the slot and any retained children shared by both sets. The `grouped`
+case adds an empty root group to exclude the simple leaf optimization.
+Rust traverses that graph in full. TypeScript can reuse a checkpoint. Each case checks start and cleanup counts after disposal.
 Timing includes draft acquisition, publication, retirement and startup.
 The first of 40 replacements measures cold indexing separately. Seven
 more replacements warm up the process. The report keeps

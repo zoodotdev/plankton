@@ -1,6 +1,6 @@
 // Bundled against the native library being measured.
 import { factory, slot, Registry } from './src/index.ts'
-const [size, changed, retained, fallback] = process.argv.slice(2).map(Number)
+const [size, changed, retained, grouped] = process.argv.slice(2).map(Number)
 let starts = 0
 let stops = 0
 const leaf = () =>
@@ -21,7 +21,7 @@ const right = batch()
 const owner = slot(left)
 const roots = Array.from({ length: size - changed - retained - 1 }, leaf)
 roots.splice(Math.floor(roots.length / 2), 0, owner)
-if (fallback) {
+if (grouped) {
   roots.push([])
 }
 const app = new Registry()

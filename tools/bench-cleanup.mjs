@@ -99,7 +99,7 @@ async function compile(name, ref) {
     typescript: [process.execPath, '--expose-gc', ts],
   }
 }
-function run(command, size, changed, retained, fallback) {
+function run(command, size, changed, retained, grouped) {
   const file = join(work, 'rss')
   const out = execFileSync(
     'python3',
@@ -110,7 +110,7 @@ function run(command, size, changed, retained, fallback) {
       String(size),
       String(changed),
       String(retained),
-      String(Number(fallback)),
+      String(Number(grouped)),
     ],
     { encoding: 'utf8' }
   )
@@ -141,7 +141,7 @@ try {
     variants.baseline = await compile('baseline', baseline)
   }
   for (const language of ['rust', 'typescript']) {
-    for (const [size, changed, retained = 0, fallback = false] of [
+    for (const [size, changed, retained = 0, grouped = false] of [
       [256, 1],
       [2048, 1],
       [2048, 64],
@@ -154,7 +154,7 @@ try {
       for (let i = 0; i < 3; i++) {
         for (const name of names) {
           measurements[name].push(
-            run(variants[name][language], size, changed, retained, fallback)
+            run(variants[name][language], size, changed, retained, grouped)
           )
         }
         names.reverse()
@@ -165,7 +165,7 @@ try {
           size,
           changed,
           retained,
-          fallback,
+          grouped,
           version,
           firstMicroseconds: median(runs.map((r) => r.firstMicroseconds)),
           medianMicroseconds: median(runs.map((r) => r.medianMicroseconds)),
