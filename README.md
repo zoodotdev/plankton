@@ -193,7 +193,8 @@ the [target guide](docs/targets.md) for adding another language.
 Measure ordered edits and peak resident memory on all four targets with
 `npm run bench`. Run `npm run bench:cleanup` to measure TypeScript and Rust
 registry replacements. Both write JSON to `reports/`. See the
-[measurement guide](docs/targets.md#process-memory) for workloads and units.
+[measurement guide](docs/targets.md#process-memory) for workloads and units, and the
+[local baseline comparison](docs/cleanup-measurements.md) for results.
 
 The [optional Lean DSL](language/PlanktonPrelude/Forms.lean) lets maintainers
 write reference clients, proofs and cross-language fixtures. Here are the
