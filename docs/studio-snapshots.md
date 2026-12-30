@@ -122,6 +122,68 @@ turns. Each start still needs a running provider and a successful
 publication. Concurrent queue work or pending session operations can
 split a withdrawal across turns. The count is specific to this workload.
 
+## Transactional activation
+
+The Studio experiment on `codex/transactional-plugin-activation` updates a
+snapshot provider with previously running snapshot consumers. Studio follows
+capabilities from the changed provider through the waiting consumers. It
+prepares the provider and then the consumers in dependency layers, retaining
+installation order within each layer. Linked development plugins keep their
+editor-driven reload behavior. The experiment leaves ordinary installs,
+account restore and manual retry on their existing paths.
+
+The draft reads and compiles the saved snapshots and verifies identities,
+permissions and contracts. A prepared VM can satisfy a declared requirement
+without entering the public broker. Plugin calls and notifications remain
+unavailable during activation. The registry queue rechecks the generations
+and requirements against the latest catalog, prepares contribution adapters
+and replaces the account slot once. The manager publishes running status in
+a signal batch after registry acceptance. The registry and the manager have
+separate observation points.
+
+Failure discards the private VMs in reverse preparation order. This rollback
+starts **after withdrawal**. Old callbacks stay revoked, and the saved
+snapshot and preferences remain on disk. A lifecycle error reported after
+registry commit keeps the new rows. A manual retry can restart the provider
+and let waiting consumers reconcile individually.
+
+[Activation.lean](../language/Activation.lean) checks a proposed order
+against a fixed catalog of matches and host-supplied compatibility and
+generation decisions. Every successful requirement has exactly one match
+which is live or earlier in the draft. Removing a required provider with no
+earlier substitute invalidates the check. With fresh namespaces, success
+has the same final ordered rows as sequential starts in that order.
+Rejection or a failed check keeps the starting state and returns a
+reverse-order release list. Previously revoked tokens remain unusable.
+This proves properties of the model. The TypeScript graph search, VM
+cleanup, sandbox, queue timing, persistent storage and host compatibility
+checks are outside the proof.
+
+### Paired activation measurements
+
+Six alternating pairs of fresh Studio workers compared withdrawal only
+(`e80ec45d29`) with draft activation (`04bef48ba6`) using Plankton
+`bcfc07e82f42` throughout. The existing chain fixture verified the expected
+number of running sessions after each edit. Times are medians in ms.
+
+| Depth | Replacements before → after | Registry work before → after | Settled before → after |
+| --- | ---: | ---: | ---: |
+| 4 | 5 → 2 | 11.56 → 3.56 | 57.95 → 34.66 |
+| 16 | 17 → 2 | 27.62 → 2.75 | 174.27 → 132.65 |
+| 32 | 33 → 2 | 51.41 → 3.37 | 321.24 → 265.77 |
+
+At depth 32 all six pairs saved 31 replacements. Recovery improved in five
+pairs, with ranges of 273–420 ms before and 235–360 ms after. The caller
+waits for the entire transaction. Median time to return from `install()`
+increased from 15.32 to 265.76 ms. The individual VM starts, snapshot
+reads and compilation still happen.
+
+Peak worker RSS rose from 273.94 to 289.44 MiB. The ranges overlapped
+(254–326 and 257–329 MiB). Collected live heap moved from 130.42 to
+130.58 MiB. These measurements cannot isolate VM or draft allocation.
+Compare only within this paired run. The earlier withdrawal experiment
+used different workers.
+
 ## Method
 
 The [fixture](../tools/studio-snapshots/registry.test.ts) loads the bundled

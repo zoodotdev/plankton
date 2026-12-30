@@ -3,9 +3,16 @@
 **Tested for adjacent withdrawals.** The [Studio experiment](../studio-snapshots.md#transactional-withdrawal)
 reduced 64 replacements to 33. The [proof](../../language/Publication.lean)
 covers successful final states and atomic rollback with permanent revocation.
-The remaining question is whether activations can share a publication while
-providers are still private to a draft. A failed start must never expose an
-unavailable provider or grant a consumer access to a retired runtime.
+
+**Tested for snapshot activation.** The [follow-up](../studio-snapshots.md#transactional-activation)
+reduced the 33 replacements to two. [Activation.lean](../../language/Activation.lean)
+checks ordered dependency resolution and rollback after withdrawal.
+
+**Open.** What should happen if the new snapshot is saved and the last
+consumer fails to activate? The draft leaves the whole affected group
+inactive. Compare a retry of that entire draft with the current individual
+retry path, including missing files, withdrawn grants and account changes.
+An older runtime must never regain access as a side effect of recovery.
 
 ## Original question
 
