@@ -152,6 +152,71 @@ and demands before information is discarded. It does not recover source
 nesting, recreate resources or perform cleanup. No instrumentation is
 enabled in the runtime. Run `lake build Independence` to check the proofs.
 
+## Facet-local order and ownership
+
+[Local.lean](Local.lean) defines an executable model after planning and
+sampling. It builds without the positional interpreter. A publication holds
+one sequence of raw occurrences per facet, an ownership graph, a revision
+and each live resource’s birth revision. All facets publish together.
+
+Consider two ways to interleave the same contributions.
+
+| First entry | Second entry | Read panels | Read commands |
+| --- | --- | --- | --- |
+| panels ← Help | commands ← Search | Help | Search |
+| commands ← Search | panels ← Help | Help | Search |
+
+Both have the same local state. Deleting item zero **from panels** removes
+Help in either case. Deleting **global item zero** removes Help in the first
+case and Search in the second. The position needs a coordinate system.
+
+### Editing without a global sequence
+
+[LocalTests.lean](LocalTests.lean) mounts two panels with the same binding
+key. Headings wins by precedence. Removing it reveals Help, preserves the
+commands facet and keeps the document alive through the editor’s capture.
+
+```lean
+def removeOutline : Patch String where
+  names := ["panels"]
+  edits _ := [⟨1,1,[]⟩]
+  owners := some (graph [editor])
+```
+
+Offsets count raw occurrences within a named facet, including hidden inputs.
+An omitted graph keeps the previous demands. A supplied graph replaces them.
+Each demand contains its owner and the transitive captures already computed
+by the planner. The graph identifies permutations of the demand list while
+preserving multiplicity. The order of the captures within a demand is left
+intact. Liveness uses membership, so retaining one capture preserves a birth.
+
+Handles remain globally unique. A batch can move a handle between facets
+because validation runs on the final draft. A duplicate still present at
+commit rolls back every edit, including changes to ownership. Host failure
+also rolls back. An empty successful publication advances the revision.
+
+### Where equivalence holds
+
+[LocalEquivalence.lean](LocalEquivalence.lean) compares revisions, handle
+lookups, ordered facet values and birth revisions at every key. Its state
+relation also preserves raw buckets and the ownership graph.
+
+| Lean result | Guarantee |
+| --- | --- |
+| `Related.step`, `replay_exact` | Projecting positional edits against their evolving source preserves observations for every finite history and prefix. |
+| `Related.simulate`, `simulate_exact` | Each local batch has a positional realization. The reverse construction can replace the entire draft and preserves batch count. |
+| `Equivalent.future` | Given equal raw buckets, graph, revision and births, no future local history can distinguish directory enumeration or unused empty buckets. |
+| `incremental_exact` | The shared observations agree with the existing incremental Lean interpreter. |
+| `global_order_unrecoverable`, `global_delete_unrecoverable` | The two-entry example rules out recovering global handle order or even predicting one facet’s value after a global deletion. |
+
+The positional adapter needs the original interleaving to translate offsets.
+The existing `Change.observe` also exposes ordered composition. That stronger
+interface and the four generated runtimes retain their positional model.
+These results make no claim about callback ordering, host cleanup order or
+performance. The local interpreter scans the finite directory to validate
+handles. Run `lake build LocalTests` from this directory to check the proofs
+and executable examples.
+
 ## One algebra of change
 
 [Change.lean](Change.lean) models an ordered sequence after dependency

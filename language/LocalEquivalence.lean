@@ -362,18 +362,26 @@ theorem incremental_exact (log : List (Change.Batch α)) :
 offset. Even two rows on different facets suffice to distinguish it. -/
 private def left : Change.Entry Nat := .contribution (0,"a",⟨.normal,none,7⟩)
 private def right : Change.Entry Nat := .contribution (1,"b",⟨.normal,none,8⟩)
-private def pair (xs : List (Change.Entry Nat)) (h : ((Change.rows xs).map Prod.fst).Nodup) :
-    Change.State Nat := ⟨0, fun _ => none, ⟨xs,h⟩⟩
-private def firstA := pair [left,right] (by decide)
-private def firstB := pair [right,left] (by decide)
-private def both : State Nat :=
-  ⟨0, fun _ => none, ⟨⟨["a","b"],fun k => [left,right].filterMap (pick k), graph []⟩,
-    by decide⟩⟩
+private def mount (xs : List (Change.Entry Nat)) : Change.State Nat :=
+  Change.step Change.empty (.ok [⟨0,0,xs⟩])
+private def firstA := mount [left,right]
+private def firstB := mount [right,left]
+private def both : State Nat := step empty (.ok {
+  names := ["a","b"]
+  edits := fun k => if k = "a" then [⟨0,0,[(0,⟨.normal,none,7⟩)]⟩]
+                    else [⟨0,0,[(1,⟨.normal,none,8⟩)]⟩] })
 
 private theorem ambiguous : Related both firstA ∧ Related both firstB := by
   have h (k : String) : both.value.layout.get k = [left,right].filterMap (pick k) := by
-    by_cases a : k = "a" <;> by_cases b : k = "b" <;>
-      simp_all [both,Layout.get,left,right,pick,Ne.symm]
+    by_cases a : k = "a"
+    · subst k; rfl
+    by_cases b : k = "b"
+    · subst k; rfl
+    have absent : k ∉ both.value.layout.names := by
+      change k ∉ ["a","b"]
+      simp [a,b]
+    rw [Layout.get, ite_eq_right absent]
+    simp [left,right,pick,Ne.symm a,Ne.symm b]
   refine ⟨⟨rfl,rfl,rfl,h⟩, ⟨rfl,rfl,rfl,fun k => ?_⟩⟩
   rw [h]
   change _ = [right,left].filterMap (pick k)

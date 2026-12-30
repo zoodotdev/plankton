@@ -1,8 +1,8 @@
 import Splice
-import Independence
+import RegistryLaws
 
 namespace Plankton.Local
-open Laws Independence
+open Laws
 
 /-! The post-planning model. Positions are local to one facet. Only a
 publication, never a position, couples facets and ownership. -/
@@ -59,7 +59,7 @@ def Layout.handles (a : Layout α) :=
 def Layout.read (a : Layout α) (k : String) :=
   (effective ((a.get k).map Prod.snd)).map Input.value
 
-def Layout.bind (a : Layout α) (id : Nat) : Option (Route α) :=
+def Layout.bind (a : Layout α) (id : Nat) : Option (String × Input α) :=
   (distinct a.names).findSome? fun k => ((a.get k).lookup id).map (k, ·)
 
 structure Valid (α : Type) where

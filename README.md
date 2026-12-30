@@ -56,7 +56,8 @@ ordered interpreter with Node and Lean. To print a generated workspace, run
 | --- | --- |
 | How does the language work? | [Language guide](language/README.md) · [Syntax](language/Plankton.lean) · [Prelude](language/PlanktonPrelude.lean) |
 | What does the application require? | [Interfaces](language/Interface.lean) · [Portability](language/Portability.lean) |
-| What survives a change? | [Transactions](language/Change.lean) · [Stable ordering](language/StableOrder.lean) · [Complexity](language/Complexity.lean) |
+| Does order have to be global? | [Facet-local model](language/README.md#facet-local-order-and-ownership) · [Equivalence proofs](language/LocalEquivalence.lean) |
+| What survives a change? | [Positional transactions](language/Change.lean) · [Stable ordering](language/StableOrder.lean) · [Complexity](language/Complexity.lean) |
 | How do the runtimes differ? | [TypeScript](targets/typescript) · [Rust](targets/rust) · [Elm](targets/elm) · [Forth](targets/forth) |
 | How can another language join? | [Contributing](CONTRIBUTING.md) · [Driver protocol](docs/targets.md) |
 | What remains open? | [Q001 · Incremental aggregation](docs/questions/001-incremental-aggregation.md) |
