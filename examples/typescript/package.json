@@ -1,0 +1,14 @@
+{
+  "name": "plankton-panels",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "plankton": "file:../../libraries/typescript"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  },
+  "scripts": {
+    "start": "tsc --strict --module nodenext --target es2022 --lib esnext,dom --outDir dist main.ts && node dist/main.js"
+  }
+}

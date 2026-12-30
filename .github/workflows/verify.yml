@@ -27,6 +27,28 @@ jobs:
           targets=$(node tools/targets.mjs matrix)
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
 
+  native-apps:
+    name: Native applications without Lean
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            libraries
+            examples
+            tools
+            targets/forth
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: test ! -d language
+      - run: sh targets/forth/setup.sh
+      - run: npm ci
+      - run: npm run apps
+
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 30

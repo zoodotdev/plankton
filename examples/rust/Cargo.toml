@@ -1,0 +1,9 @@
+[package]
+name = "plankton-panels"
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[dependencies]
+plankton = { package = "plankton-rust", path = "../../libraries/rust" }
+futures-lite = "2.6.1"
