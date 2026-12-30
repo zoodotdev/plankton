@@ -94,7 +94,7 @@ theorem sharedRefresh : accepts refreshBackend sharedAdapter sharedWorkspace = t
   [("display", .lease "Document")]} sharedWorkspace
 
 -- A lease can be required even when there are no watchers.
-private def onlyLease := plankton% { ⚙ paper : Document := openDoc() ∞ connect [] }
+private def onlyLease := scopedFixture (plankton% { ⚙ paper : Document := openDoc() [] })
 example : requirements onlyLease = [.owners, .sharing] := by decide +kernel
 #guard missing preactSignals onlyLease == ["paper needs shared resources across scopes"]
 #guard missing rustSignals onlyLease == ["paper needs shared resources across scopes"]

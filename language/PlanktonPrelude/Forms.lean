@@ -77,7 +77,7 @@ scoped syntax unicode("Σ ", "facet ") ident " : " ident unicode(" → ", " -> "
 scoped syntax unicode("Σ ", "facet ") ident " : " ident " via " term:max : planktonDecl
 scoped syntax unicode("★ ", "service ") ident " : " ident : planktonDecl
 scoped syntax unicode("⚙ ", "factory ") ident " : " ident " := " ident "(" ident,* ")"
-  (unicode(" ∞ ", " lease ") ident)? (planktonWatch ident "(" ident,* ")")? "[" planktonItem,* "]" : planktonDecl
+  (planktonWatch ident "(" ident,* ")")? "[" planktonItem,* "]" : planktonDecl
 scoped syntax unicode("⊔ ", "slot ") ident " [" planktonItem,* "]" : planktonDecl
 scoped syntax unicode("≡ ", "group ") ident " [" planktonItem,* "]" : planktonDecl
 
@@ -114,11 +114,8 @@ macro_rules
   | `(decl% ★ $n:ident : $t:ident) => do
     `(($(← sym n), Decl.single $(← sym t)))
   | `(decl% ⚙ $n:ident : $t:ident := $m:ident ($ds:ident,*)
-        $[∞ $leaseHook:ident]? $[$mode:planktonWatch $h:ident ($os:ident,*)]? [$xs:planktonItem,*]) => do
+        $[$mode:planktonWatch $h:ident ($os:ident,*)]? [$xs:planktonItem,*]) => do
     let deps ← ds.getElems.mapM sym
-    let resource ← match leaseHook with
-      | none => `(none)
-      | some fn => do `(some $(← sym fn))
     let watch ← match mode, h, os with
       | some m, some fn, some args => do
         let names ← args.getElems.mapM sym
@@ -127,7 +124,7 @@ macro_rules
           | _ => `(Delivery.live)
         `(some (Watch.mk $(← sym fn) [$names,*] $delivery))
       | _, _, _ => `(none)
-    `(($(← sym n), Decl.own $(← sym t) $(← sym m) [$deps,*] $watch [ $[item% $xs],* ] $resource))
+    `(($(← sym n), Decl.own $(← sym t) $(← sym m) [$deps,*] $watch [ $[item% $xs],* ] none))
   | `(decl% ⊔ $n:ident [$xs:planktonItem,*]) => do
     `(($(← sym n), Decl.region [ $[item% $xs],* ]))
   | `(decl% ≡ $n:ident [$xs:planktonItem,*]) => do

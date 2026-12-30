@@ -48,29 +48,42 @@ example : asciiWorkspace = workspace := rfl
 #guard (check plankton% { ★ x : T ⚙ a : U := build() [self ↦ x] }).isOk == false
 #guard (check plankton% { ≡ a [] ⚙ b : T := build() ∿ run(a) [] }).isOk == false
 
-/-- A document connection follows the paper token. Both view owners use
-the same host operation, with a distinct lease for each owner token. -/
-def sharedWorkspace := plankton% {
+/-- A client declares constructor dependencies and observations. The scoped
+test platform supplies the lifecycle hooks independently. -/
+def observedWorkspace := plankton% {
   Σ panels : Panel via Prelude.collect
-  ⚙ paper : Document := openDoc() ∞ connect []
-  ⚙ editor : View := attach(paper) ∞ display ∿! paint(panels)
+  ⚙ paper : Document := openDoc() []
+  ⚙ editor : View := attach(paper) ∿! paint(panels)
     [panels ← page]
-  ⚙ outline : View := attach(paper) ∞ display
+  ⚙ outline : View := attach(paper)
     [panels ← headings @high]
   ⊔ sidebar [outline]
   ≡ app [editor, sidebar]
 }
 
-example : sharedWorkspace = plankton% {
+example : observedWorkspace = plankton% {
   facet panels : Panel via Prelude.collect
-  factory paper : Document := openDoc() lease connect []
-  factory editor : View := attach(paper) lease display ~! paint(panels)
+  factory paper : Document := openDoc() []
+  factory editor : View := attach(paper) ~! paint(panels)
     [panels <- page]
-  factory outline : View := attach(paper) lease display
+  factory outline : View := attach(paper)
     [panels <- headings @high]
   slot sidebar [outline]
   group app [editor, sidebar]
 } := rfl
+
+example : sharedOwners observedWorkspace = [] := rfl
+
+/-- Lower the scoped fixture with the host's resource bindings. Each hook
+is keyed by constructor, while lifetimes follow separate owner tokens. -/
+def scopedFixture (program : Program) : Program :=
+  program.map fun (name, decl) => (name, match decl with
+    | .own t make deps watch children none =>
+      let resource := [("openDoc", "connect"), ("attach", "display")].lookup make
+      .own t make deps watch children resource
+    | other => other)
+
+def sharedWorkspace := scopedFixture observedWorkspace
 
 example : sharedOwners sharedWorkspace =
     [⟨"paper","Document","connect"⟩, ⟨"editor","View","display"⟩, ⟨"outline","View","display"⟩] := rfl
