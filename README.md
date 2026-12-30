@@ -194,7 +194,8 @@ Measure ordered edits and peak resident memory on all four targets with
 `npm run bench`. Run `npm run bench:cleanup` to measure TypeScript and Rust
 registry replacements. Both write JSON to `reports/`. See the
 [measurement guide](docs/targets.md#process-memory) for workloads and units, and the
-[local baseline comparison](docs/cleanup-measurements.md) for results.
+[cleanup page comparison](docs/cleanup-measurements.md) and
+[graph acquisition measurements](docs/acquisition-measurements.md) for results.
 
 The [optional Lean DSL](language/PlanktonPrelude/Forms.lean) lets maintainers
 write reference clients, proofs and cross-language fixtures. Here are the
@@ -230,6 +231,7 @@ written native examples above.
 - [Facet-local order and ownership](language/README.md#facet-local-order-and-ownership) and [equivalence proofs](language/LocalEquivalence.lean)
 - [Stable ordering](language/StableOrder.lean) and [complexity bounds](language/Complexity.lean)
 - [Open question · Incremental aggregation](docs/questions/001-incremental-aggregation.md)
+- [Open question · Retained children](docs/questions/002-branch-acquisition.md)
 
 Lean checks the reference models. Generated conformance traces give finite
 evidence for native implementations. They do not establish universal

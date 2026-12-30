@@ -1158,8 +1158,8 @@ are tested separately.
 
 `candidates` bounds retirement candidates by 64 times the number of old
 pages between the cuts. Widely separated edits can include a large
-unchanged middle. Matching keys still takes linear time, and each draft
-still visits the registry. The page directory costs one reference per
+unchanged middle. Matching keys takes linear time in the visited
+region. Full acquisition visits the entire registry. The page directory costs one reference per
 page. Matching pages share key storage across versions, and removed keys
 are looked up in the old mounted table. There is no retained history
 chain. See [measurement details](../docs/targets.md#registry-replacement).
