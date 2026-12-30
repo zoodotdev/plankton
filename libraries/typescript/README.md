@@ -23,6 +23,40 @@ registry.get(panels) // ['search']
 await registry.dispose()
 ```
 
+## Zoo Design Studio
+
+The npm archive supports two ways of resolving the same public API.
+Studio's workspace aliases use `src/index.ts` and
+`src/examples/document-workspace.ts`. Normal npm consumers use the ESM
+and declaration files under `dist`. Keep all callers on one resolution
+path so they share class identities and service tokens. Install
+`@preact/signals-core@^1.14.4` in the host, as Studio already does.
+This peer dependency keeps React and Plankton on the same reactive graph.
+
+To exercise the archive against a trusted local Studio checkout, use
+Node 24 with dependencies installed in both repositories and Studio's
+usual Wasm artifacts built. From the Plankton repository root, run
+
+```sh
+npm run check:zds -- ../zds
+npm run check:zds -- ../zds --compiled
+```
+
+[The check](../../tools/check-zds.mjs) creates a temporary workspace and
+links the host dependencies. It checks the public type and value names of
+both Studio entry points, runs Studio's typecheck and runs the application
+tests that directly import Plankton. The default mode keeps Studio's
+aliases and original package tests, including their relative imports.
+Compiled mode removes the source directory and the temporary TypeScript
+alias to exercise the ordinary package boundary. Neither command replaces
+the package in the supplied checkout.
+
+These checks cover current callers and tested behavior. Rejected cyclic
+drafts are one edge case where exact callback order can differ. Plankton
+unwinds those drafts in reverse acquisition order to keep captured
+dependencies alive. Studio's older traversal skips a back edge instead.
+A cyclic draft has no order satisfying every lifetime constraint.
+
 ## Shared dependencies
 
 Use one registry and reuse the same factory definition in each consumer's

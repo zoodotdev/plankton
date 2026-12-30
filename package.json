@@ -9,6 +9,7 @@
     "build": "npm run build --workspace plankton",
     "generate": "sh language/generate-libraries.sh",
     "check:generated": "sh language/generate-libraries.sh --check",
+    "check:zds": "node tools/check-zds.mjs",
     "apps": "node tools/check-clients.mjs",
     "test": "npm run integration && npm run verify",
     "verify": "node tools/targets.mjs verify",

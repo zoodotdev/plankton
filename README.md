@@ -144,7 +144,9 @@ npm run build
 ```
 
 To take the library to another project, run `npm pack --workspace plankton`
-after `npm ci` and install the resulting tarball there.
+after `npm ci` and install the resulting tarball there. Applications share
+one `@preact/signals-core` instance with Plankton. The archive also includes
+the source paths used by [Zoo Design Studio](libraries/typescript/README.md#zoo-design-studio).
 
 ### Rust · Cargo and Rust 1.88 or newer
 

@@ -32,6 +32,7 @@ use Python 3.9 or newer to measure child process memory.
 | Command | Scope |
 | --- | --- |
 | `npm run build` | Build the TypeScript package and declarations |
+| `npm run check:zds -- ../zds` | Test a packed workspace replacement in [Studio](libraries/typescript/README.md#zoo-design-studio). Append `--compiled` for ESM and declarations. |
 | `npm run apps` | Run all four isolated native applications |
 | `npm run generate` | Refresh reusable library sources |
 | `npm run check:generated` | Detect library drift without updating files |
