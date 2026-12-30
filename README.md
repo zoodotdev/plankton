@@ -121,6 +121,13 @@ the libraries, or run the tests and benchmarks.
 
 ## Acknowledgments
 
+[Leonardo de Moura’s account on The Peterman Pod at 6:05](https://youtu.be/KzdYKeAqWhY?t=365)
+of [Kim Morrison’s lean-zip](https://github.com/kim-em/lean-zip) inspired
+Plankton’s approach to optimization. Every change to the Lean codec had to
+preserve the proof that decompressing compressed data recovers the input.
+Plankton applies the same idea to [incremental updates](language/Unified.lean)
+by proving that they agree with full recomputation in the Lean model.
+
 [Roc’s platform model](https://www.roc-lang.org/docs/stable/langref/platforms/)
 inspired the [division of responsibilities](language/README.md#who-calls-whom)
 between Plankton and its host. The [TypeScript library](libraries/typescript/src/algebra.ts)
