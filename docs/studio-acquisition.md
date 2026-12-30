@@ -60,10 +60,48 @@ The [tests](../libraries/typescript/src/acquisition.test.ts) compare those
 histories with full traversal and check rejection, cleanup and recovery.
 The [dynamic checkpoint proof](../language/README.md#dynamic-checkpoint-reuse)
 extends the [closed region result](../language/Acquisition.lean) to modeled
-key lookups and pending siblings. It proves both guards suffice for replay
-at a fixed checkpoint. The native tests still matter because Lean assumes
+key lookups and pending siblings. It proves agreement on the previous
+lookup path suffices for replay at a fixed checkpoint. The native tests still matter because Lean assumes
 complete lookup tracking and correct restoration of the enclosing plans,
 and does not model callback effects.
+
+## Reusing a shared winner
+
+A follow-up compared Plankton `45fb9db` (disjoint keys) with `bcfc07e82f42`
+(same answers). The usual Studio IFC toggle already replayed the remaining
+graph on all 119 edits after the first. There was no extra work to skip.
+The warm median rose by 0.016 ms with overlapping ranges.
+
+For a controlled comparison, Studio `62dab00175fc` adds an optional
+`PLANKTON_OVERLAP=1` fixture. A later owner reveals a child that also
+appears in both IFC replacement lists. This adds two factories to the
+Studio graph. Separate diagnostic runs counted zero replays with the old
+guard and 119 with the new one. The shared child is synthetic. These
+numbers describe what happens when a plugin keeps a shared key across
+edits, not a speedup for today's IFC graph.
+
+Each column summarizes eight fresh workers using the same alternating
+order, warmup, sampling and GC protocol as above. The usual graph used
+Studio `2637f97b5d` and the candidate before a braces-only formatting
+pass. The shared graph used the committed candidate. Neither timed build
+included replay logging.
+
+| Median across workers | Usual, old | Usual, new | Shared, old | Shared, new |
+| --- | ---: | ---: | ---: | ---: |
+| First toggle, ms | 4.322 | 4.500 | 4.465 | 4.670 |
+| Warm median, ms | 0.921 | 0.937 | 1.257 | 0.978 |
+| Warm median range, ms | 0.900–0.941 | 0.904–1.020 | 1.218–1.291 | 0.940–1.039 |
+| Warm p95, ms | 1.323 | 1.341 | 1.786 | 1.360 |
+| Peak worker RSS, MiB | 348.4 | 348.5 | 396.5 | 369.2 |
+| Final live heap, MiB | 132.768 | 132.784 | 132.842 | 132.828 |
+| Live heap growth since configuration, KiB | 730 | 731 | 791 | 761 |
+
+With the shared child, the warm median dropped 22% and peak worker RSS
+fell 27.3 MiB. Final live heap differed by only 14 KiB. RSS includes
+transient allocations, module loading and the test runner. The measured
+peak difference cannot be attributed to retained checkpoint storage.
+The new checkpoint retains the later rows and read set even on overlap,
+plus one winner reference per distinct shared key.
 
 ## Reproduce locally
 

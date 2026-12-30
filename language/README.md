@@ -1135,10 +1135,10 @@ For keyed factories, nested slots and groups, TypeScript saves a traversal
 checkpoint on the first replacement. It remembers selected definitions,
 the active ancestor paths and where to resume in each enclosing group.
 Repeated edits to that owner reuse the earlier rows and plan its children
-again. The later rows can be reused if neither the previous nor the new
-branch introduces an identity consulted by that part of the traversal.
+again. The later rows can be reused when the changed branch gives the
+same answers for every key consulted by the rest of the traversal.
 These checks include discarded definitions and entries preselected by an
-enclosing plan. When identities overlap, traversal resumes with the next
+enclosing plan. When an answer changes, traversal resumes with the next
 sibling and can establish a new checkpoint after publication.
 
 Bindings still install in traversal order, including custom callbacks.
@@ -1165,7 +1165,7 @@ definition that loses selection can affect the result.
 preserves both the result and the entire path. There is no need to predict
 the new path. Equal answers lead to the same next question at every step.
 
-The TypeScript strategy can use keys alone. The `guarded` theorem
+The original TypeScript strategy used keys alone. The `guarded` theorem
 justifies two checks against the keys consulted by the remaining traversal.
 
 1. **When saving**, the old branch must have emitted no consulted key.
@@ -1177,8 +1177,21 @@ justifies two checks against the keys consulted by the remaining traversal.
 Removing one winner even exposes a cycle. They also show why these tests
 are conservative. Changing children from `[1]` to `[1, 6]` preserves the
 answer for key 1 and the remaining traversal never asks about 6.
-`agrees_replay` permits reuse here. The current runtime checks overlap
-and resumes traversal instead.
+`agrees_replay` permits reuse here.
+
+The [TypeScript registry](../libraries/typescript/src/registry.ts) now
+records the selected definition for each key that the edited branch emits
+and the remaining traversal consults. With the prefix fixed, these are
+exactly the consulted keys whose seen status the branch changes. A key
+already selected by an enclosing plan may still become seen for the first
+time in the branch.
+
+On replacement, each consulted key emitted by the new branch must have
+the same recorded winner by object identity. Each key emits at most once,
+so comparing the match count to the saved count catches removals too.
+This scans only the new branch and allocates no winner map for disjoint
+branches. The comparison uses the planner's selection because a mounted
+instance can survive a change of definition under the same key.
 
 `plan_eq_walk` connects the instrumented planner to the existing planner.
 `resume_equivalent` proves that for any finite sequence of replacement
