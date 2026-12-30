@@ -366,31 +366,37 @@ static void refresh_births(pk_store *s, draft *d) {
     r->birth = birth(r->count != 0, r->birth, d->next.revision);
   }
 }
-pk_snapshot pk_commit(pk_store *s, pk_snapshot old, const pk_batch *batch) {
+static pk_snapshot failure(pk_snapshot old, pk_status status) {
   pk_snapshot failed = reject(old);
+  failed.status = status;
+  return failed;
+}
+
+/* Keep the arena checkpoint in the caller, outside the frame that
+   receives allocation and validation failures through longjmp. */
+static pk_snapshot try_commit(pk_store *s, pk_snapshot old,
+                              const pk_batch *batch) {
+  switch (setjmp(s->failure)) {
+  case 0:
+    return commit(s, old, batch);
+  case PK_INVALID:
+    return failure(old, PK_INVALID);
+  default:
+    return failure(old, PK_NOMEM);
+  }
+}
+
+pk_snapshot pk_commit(pk_store *s, pk_snapshot old, const pk_batch *batch) {
   if (!s || old.revision == SIZE_MAX ||
       (batch && batch->count && !batch->edits)) {
-    failed.status = PK_INVALID;
-    return failed;
+    return failure(old, PK_INVALID);
   }
   page *mark = s->top;
   size_t used = mark ? mark->used : 0;
-  switch (setjmp(s->failure)) {
-  case 0: {
-    pk_snapshot out = commit(s, old, batch);
-    if (out.status == PK_OK)
-      return out;
-    break;
-  }
-  case PK_INVALID:
-    failed.status = PK_INVALID;
-    break;
-  default:
-    failed.status = PK_NOMEM;
-    break;
-  }
-  rewind_to(s, mark, used);
-  return failed;
+  pk_snapshot out = try_commit(s, old, batch);
+  if (out.status != PK_OK)
+    rewind_to(s, mark, used);
+  return out;
 }
 
 /* A persistent zipper promotes once per branch when travel exceeds credit. */
