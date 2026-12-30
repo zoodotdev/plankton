@@ -111,14 +111,25 @@ export async function runSnapshots(profile?: Profile) {
       await install(0, i)
     }
   }
+  // A WebAssembly instance can keep native memory outside the JS heap.
+  // Sample before disposal and again after the event loop releases callbacks.
   globalThis.gc?.()
+  globalThis.gc?.()
+  const live = process.memoryUsage()
+  const rss = process.resourceUsage().maxRSS
+  await registry.dispose()
+  await new Promise<void>((resolve) => setTimeout(resolve, 0))
+  globalThis.gc?.()
+  globalThis.gc?.()
+  const released = process.memoryUsage()
   console.log(
     'SNAPSHOT_RESULT',
     JSON.stringify({
       results,
-      heap: process.memoryUsage().heapUsed,
-      rss: process.resourceUsage().maxRSS,
+      heap: live.heapUsed,
+      rss,
+      live,
+      released,
     })
   )
-  await registry.dispose()
 }

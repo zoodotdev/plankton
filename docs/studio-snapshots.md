@@ -190,7 +190,7 @@ On Studio `04bef48ba6` and Plankton `bcfc07e82f42`, repeated setup of the
 QuickJS engine dominated the 32-plugin update. Reusing the compiled engine
 while still creating fresh guest VMs reduced median recovery by 66%.
 Adding exact-source compilation reuse brought the observed reduction to
-78%. Both are benchmark experiments. Studio ships neither change here.
+78%. These were benchmark experiments on that revision. See [Studio engine reuse](#studio-engine-reuse) for the subsequent implementation.
 
 Six fresh workers per mode ran in interleaved order, using in-memory
 file operations for comparison with the activation benchmark. The profile
@@ -282,6 +282,73 @@ working while a readiness promise tracks publication or failure. Only
 the final publication can establish that commands are ready. During
 that interval revoked callbacks must stay unavailable. This is an API
 and UX option, independent of the measured code reuse.
+
+## Studio engine reuse
+
+Studio `55cfc8d159` compiles the QuickJS WebAssembly asset once per
+renderer on demand. Concurrent starts await the same compilation. Each
+plugin generation still instantiates its own engine, linear memory,
+callbacks and context. Failed fetches and compilations allow a retry.
+Neither plugin source nor a live VM is cached.
+
+The comparison below uses Studio `04bef48ba6` as the baseline and the same
+optimized Plankton entry on both branches. Run the recovery profile below
+with `PROFILE=1 REUSE_ENGINE=0 REUSE_SOURCE=0` on both revisions. This
+keeps the profiler's experimental caches disabled. Alternate which revision
+runs first in each pair. The profiler rejects repeated memory identities
+and checks that each update performs two registry replacements.
+
+Median provider update time in milliseconds across six pairs of fresh
+Vitest workers with in-memory file operations follows.
+
+| Affected plugins | Baseline | Studio engine reuse |
+| ---: | ---: | ---: |
+| 4 | 31.73 | 14.97 |
+| 8 | 57.87 | 18.73 |
+| 16 | 105.93 | 38.38 |
+| 32 | 214.90 | 70.83 |
+
+At 32 plugins, engine setup fell from 160.96 to 10.97 ms. Total time
+fell 67%, close to the 66% in the earlier experiment. The observed
+ranges were 208.94–221.66 and 66.01–158.20 ms. The first install took
+27.56 and 26.27 ms respectively. Vitest serves the binary as a data URL,
+so these first installs exclude real network latency. Browser and Electron
+smoke tests exercised the separately emitted asset over HTTP and from disk.
+
+Four further pairs used `DISK=1` with Studio's file scheduler and a
+new temporary directory per worker. The OS file cache may be warm.
+At 32 plugins median recovery fell from 244.88 to 107.27 ms (56%).
+Engine startup fell from 171.12 to 12.85 ms. Snapshot reads and
+verification rose from 18.55 to 37.39 ms. These timings include waiting
+and GC, and the cause of the increase remains unresolved. Peak worker
+resident size fell from 352.19 to 316.26 MiB. The live JS heap increased
+from 131.24 to 133.93 MiB.
+
+### Memory at 32 plugins
+
+Median MiB across the six in-memory pairs. Run with `--expose-gc` to
+collect twice before sampling the live registry and again one event-loop
+turn after awaiting disposal. Peak resident size is sampled through the
+live phase. All values cover the worker including Studio and the test
+harness. Array buffers are part of external memory.
+
+| Worker metric | Baseline | Studio engine reuse |
+| --- | ---: | ---: |
+| Peak resident size | 341.75 | 322.81 |
+| Live resident size | 335.06 | 316.31 |
+| Live JS heap | 130.15 | 132.81 |
+| Live external memory | 40.27 | 24.92 |
+| Live array buffers | 32.82 | 17.46 |
+| Resident size after disposal | 327.16 | 308.63 |
+| JS heap after disposal | 126.08 | 128.70 |
+| External memory after disposal | 24.92 | 24.92 |
+
+The 15.36 MiB live buffer difference closely matches 32 copies of the
+503,134-byte engine binary. These counters cannot attribute individual
+allocations. The additional 2.62 MiB of JS heap after disposal includes
+any differences in test asset loading. The compiled module remains
+available for the renderer lifetime. These samples cannot isolate its
+native code size or predict absolute packaged Studio memory use.
 
 ## Method
 

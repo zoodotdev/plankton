@@ -27,7 +27,7 @@ def read(path):
         times["other"] = row["total"] - sum(times.values())
         times["total"] = row["total"]
         phases[size] = times
-    return phases, run["heap"] / 2**20, run["rss"] / 1024
+    return phases, run["heap"] / 2**20, run["rss"] / 1024, run
 
 
 if len(sys.argv) < 2:
@@ -42,3 +42,11 @@ for count in (4, 8, 16, 32):
     times = [row["total"] for row in rows]
     print(count, *(f"{median(r[k] for r in rows):.2f}" for k in keys),
           f"{min(times):.2f}", f"{max(times):.2f}")
+
+print("First install ms", round(median(r[3]["results"][0]["total"] for r in runs), 2))
+for phase in ("live", "released"):
+    if all(phase in r[3] for r in runs):
+        print(phase, "MiB", *(
+            f"{key}={median(r[3][phase][key] for r in runs) / 2**20:.2f}"
+            for key in ("heapUsed", "external", "arrayBuffers", "rss")
+        ))
