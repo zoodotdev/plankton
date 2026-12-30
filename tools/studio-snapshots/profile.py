@@ -11,16 +11,20 @@ def read(path):
     [line] = [s for s in lines if s.startswith("SNAPSHOT_RESULT ")]
     run = json.loads(line.removeprefix("SNAPSHOT_RESULT "))
     updates = [row for row in run["results"] if row["revision"]]
-    assert [r["active"] for r in updates] == [4, 8, 16, 32]
+    assert len(updates) in (4, 12)
+    assert [r["active"] for r in updates] == [4, 8, 16] + [32] * (len(updates) - 3)
     phases = {}
     for row in updates:
         size = row["active"]
         measurements = row["phases"]
         assert row["calls"] == 2
-        assert measurements["read"]["count"] == size - 1
+        pinned = measurements.get("pinnedConsumers", {}).get("count", 0)
+        assert pinned in (0, size - 1)
+        assert measurements.get("read", {}).get("count", 0) == size - 1 - pinned
         for key in ("vm", "module"):
             assert measurements[key]["count"] == size
         times = {k: v["ms"] for k, v in measurements.items()}
+        times.pop("pinnedConsumers", None)
         if "readOutsideVm" in times:
             times["read"] = times.pop("readOutsideVm")
         times.setdefault("compile", 0)
@@ -28,7 +32,11 @@ def read(path):
         times["registry"] = row["registry"]
         times["other"] = row["total"] - sum(times.values())
         times["total"] = row["total"]
-        phases[size] = times
+        phases.setdefault(size, []).append(times)
+    phases = {
+        size: {key: median(row[key] for row in rows) for key in rows[0]}
+        for size, rows in phases.items()
+    }
     return phases, run["heap"] / 2**20, run["rss"] / 1024, run
 
 
@@ -46,7 +54,7 @@ for count in (4, 8, 16, 32):
           f"{min(times):.2f}", f"{max(times):.2f}")
 
 print("First install ms", round(median(r[3]["results"][0]["total"] for r in runs), 2))
-for phase in ("live", "released"):
+for phase in ("live", "stopped", "released"):
     if all(phase in r[3] for r in runs):
         print(phase, "MiB", *(
             f"{key}={median(r[3][phase][key] for r in runs) / 2**20:.2f}"

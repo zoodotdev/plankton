@@ -409,6 +409,89 @@ To reproduce, use the recovery profile below on each Studio revision with
 new revision. That flag changes the expected compiler count in the profiler.
 Studio selects its own recovery behavior.
 
+## Session snapshots
+
+Studio `592612196b` pins the source and generated JavaScript for each
+installation in the account's current plugin manager. The manager already
+owns the lifecycle and the storage subscription. Successful installation
+verifies the approved bytes on save. The first load from disk verifies the
+digest and decodes strict UTF-8. Dormant installations wait until enabled.
+Failed loads can be retried.
+
+Provider updates, retries and re-enabling a loaded snapshot reuse the
+same compiler output. Each activation rechecks the plugin identity,
+contracts and grants and creates a fresh VM. Reinstalling or removing an
+installation retires its pin. Reloading installed plugins, including after
+another window publishes preferences, discards all pins. Account teardown
+and restart also end reuse. Development links keep their usual behavior.
+
+The guarantee changes from detecting damage on each recovery read to
+executing the same verified code until the next load. An edited or missing
+file cannot supply code during that period. It also cannot stop an already
+loaded plugin from being activated again. A transient edit may escape
+detection entirely. Disable or uninstall for immediate withdrawal. Reload
+to check enabled copies against the saved references. As before, the
+reference itself must be trusted.
+
+### Local file measurements
+
+Compare Studio `d561a0ff3b` with `592612196b` using the same optimized
+Plankton build and alternating which revision runs first. Both revisions
+skip compilation of unchanged consumers. At 32 plugins the profiler checks
+31 dependent reads on the earlier revision and zero on the new one.
+Both require 32 distinct VM memories per update and two registry replacements.
+
+Three pairs of fresh workers each updated the same provider nine times
+at 32 plugins. Median recovery fell from 81.22 to 51.28 ms (37%).
+The worker medians ranged from 79.85 to 102.40 ms before and 48.28 to
+52.67 ms after. Median JS heap was 134.18 versus 133.97 MiB and peak
+resident size was 333.30 versus 344.66 MiB.
+
+An earlier five-pair run with one update at each chain size had more
+variation. The table shows median milliseconds. At 32 plugins, ranges
+were 84.41–119.48 and 45.88–198.38 ms.
+
+| Plugins | Verify on recovery | Session snapshots |
+| ---: | ---: | ---: |
+| 4 | 23.04 | 20.14 |
+| 8 | 26.04 | 26.91 |
+| 16 | 45.93 | 45.72 |
+| 32 | 89.27 | 73.40 |
+
+### Memory and source size
+
+The following values are median MiB for entire Vitest workers at 32
+plugins. The standard workload used five pairs. Three additional pairs
+added a 64 KiB ASCII comment to each source, increasing the total by
+2 MiB without adding commands. Those workers also disabled the root
+provider and checked that all consumers stopped before sampling again.
+
+| Worker metric | Standard before | Standard after | Padded before | Padded after |
+| --- | ---: | ---: | ---: | ---: |
+| Live JS heap | 133.93 | 133.81 | 138.08 | 138.01 |
+| Live external memory | 24.91 | 24.91 | 24.91 | 24.91 |
+| JS heap with chain stopped | — | — | 137.87 | 137.78 |
+| JS heap after disposal | 129.82 | 129.72 | 137.63 | 137.54 |
+| Peak resident size | 294.52 | 315.72 | 340.17 | 289.52 |
+
+The map references existing compiler results. Sessions already retain
+their latest source across stops. No increase in retained JS heap was
+apparent here. Peak resident memory moved in opposite directions, so
+the process peaks cannot establish the map's allocation cost. Forced
+collection does not guarantee disposal of all worker references.
+
+The padded workload had median recovery of 127.38 ms before and
+132.89 ms after, with ranges 112.20–291.37 and 84.49–159.32 ms.
+These three pairs showed no reliable speedup. Larger input still needs
+to be evaluated in each fresh VM.
+
+Use the recovery profile below with `DISK=1 REUSE_ENGINE=0 REUSE_SOURCE=0`.
+Set `RECOVERY_PREFETCH=1` on the baseline and `SESSION_SNAPSHOTS=1` on
+the new revision to select the assertions. Run separate pairs with
+`REPEAT_UPDATES=1` for nine updates per worker at 32 plugins or
+`LARGE_SNAPSHOTS=1` for the padded source and stopped-chain sample.
+The profile script takes medians within each worker before combining workers.
+
 ## Method
 
 The [fixture](../tools/studio-snapshots/scenario.ts) loads the bundled

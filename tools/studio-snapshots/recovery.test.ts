@@ -190,9 +190,11 @@ it('profiles recovery with a fresh VM for every plugin', async () => {
       if (revision) {
         expect(samples.get('module')).toHaveLength(active)
         expect(samples.get('vm')).toHaveLength(active)
-        expect(samples.get('read')).toHaveLength(active - 1)
+        const pinned = process.env.SESSION_SNAPSHOTS === '1'
+        expect(samples.get('read')?.length ?? 0).toBe(pinned ? 0 : active - 1)
         expect(samples.get('compile')?.length ?? 0).toBe(
-          process.env.REUSE_SOURCE === '1' ||
+          pinned ||
+            process.env.REUSE_SOURCE === '1' ||
             process.env.RECOVERY_PREFETCH === '1'
             ? 0
             : active - 1
@@ -200,7 +202,13 @@ it('profiles recovery with a fresh VM for every plugin', async () => {
         expect(calls).toBe(2)
       }
 
-      return { ...profile(), readOutsideVm: { count: 1, ms: stats.exposed() } }
+      return {
+        ...profile(),
+        ...(process.env.SESSION_SNAPSHOTS === '1'
+          ? { pinnedConsumers: { count: revision ? active - 1 : 0, ms: 0 } }
+          : {}),
+        readOutsideVm: { count: 1, ms: stats.exposed() },
+      }
     },
   })
 }, 60000)

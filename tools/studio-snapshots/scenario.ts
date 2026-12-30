@@ -56,8 +56,14 @@ export async function runSnapshots(profile?: Profile) {
   )
   await manager.settled()
   expect(manager.settings.ready.value).toBe(true)
+  // Increase verified bytes without adding commands or guest work.
+  const large = process.env.LARGE_SNAPSHOTS === '1'
   const results: Record<string, unknown>[] = []
-  const install = async (index: number, revision = 0) => {
+  const install = async (
+    index: number,
+    revision = 0,
+    expected = revision ? revision + 1 : index + 1
+  ) => {
     const id = `plug${index}`
     const metadata = {
       id,
@@ -76,9 +82,10 @@ export async function runSnapshots(profile?: Profile) {
               : [],
           }),
     }
+    const padding = large ? `/*${id.padEnd(65532, 'x')}*/` : ''
     const source = requireSuccess(
       await compilePlugin(
-        `export default { metadata: ${JSON.stringify(metadata)}, activate(zds) { zds.contribute("command", {id:"test", title:"Test", run() {}}) }}`
+        `export default { metadata: ${JSON.stringify(metadata)}, activate(zds) { zds.contribute("command", {id:"test", title:"Test", run() {}}) }}${padding}`
       )
     )
     profile?.reset()
@@ -93,7 +100,7 @@ export async function runSnapshots(profile?: Profile) {
     const active = manager.settings.entries.value.filter(
       (entry) => entry.running
     ).length
-    expect(active).toBe(revision ? revision + 1 : index + 1)
+    expect(active).toBe(expected)
     results.push({
       phases: profile?.phases(active, revision, registry.calls),
       index,
@@ -111,12 +118,31 @@ export async function runSnapshots(profile?: Profile) {
       await install(0, i)
     }
   }
+  if (profile && process.env.REPEAT_UPDATES === '1') {
+    // Keep the first 32-plugin update and vary the version each time.
+    for (let revision = 32; revision < 40; revision++) {
+      await install(0, revision, 32)
+    }
+  }
   // A WebAssembly instance can keep native memory outside the JS heap.
   // Sample before disposal and again after the event loop releases callbacks.
   globalThis.gc?.()
   globalThis.gc?.()
   const live = process.memoryUsage()
   const rss = process.resourceUsage().maxRSS
+  let stopped: NodeJS.MemoryUsage | undefined
+  if (large) {
+    const provider = manager.settings.entries.peek()[0].installation.id
+    requireSuccess(await manager.setEnabled(provider, false))
+    await manager.settled()
+    expect(manager.settings.entries.peek().some((entry) => entry.running)).toBe(
+      false
+    )
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    globalThis.gc?.()
+    globalThis.gc?.()
+    stopped = process.memoryUsage()
+  }
   await registry.dispose()
   await new Promise<void>((resolve) => setTimeout(resolve, 0))
   globalThis.gc?.()
@@ -129,6 +155,7 @@ export async function runSnapshots(profile?: Profile) {
       heap: live.heapUsed,
       rss,
       live,
+      stopped,
       released,
     })
   )
