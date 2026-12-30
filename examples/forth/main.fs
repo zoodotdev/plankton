@@ -8,12 +8,15 @@ create marquee 0 ,
 : show-notices ( snapshot -- )
   notices facet@ begin dup while dup @ execute tail dup if ." , " then repeat drop cr ;
 
+: disconnect-grid ( -- ) ." Microgrid disconnected" cr ;
+: connect-grid ( -- cleanup ) ." Microgrid connected" cr ['] disconnect-grid ;
 : disconnect ( -- ) ." Solar feed disconnected" cr ;
 : connect ( -- cleanup ) ." Solar feed connected" cr ['] disconnect ;
 
 : main ( -- )
   new-registry { app }
-  app ['] connect resource-factory { feed }
+  app ['] connect-grid resource-factory { grid }
+  app grid singleton ['] connect resource-with { feed }
   feed singleton 1 notices Normal marquee ['] seed-swap input singleton factory { courtyard }
   feed singleton 2 notices High marquee ['] free-charging input singleton factory { bikes }
 

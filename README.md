@@ -28,17 +28,19 @@ higher-priority notice under the same key, `marquee`. As clouds roll in,
 the co-op withdraws its notice and the original message reappears.
 
 One registry holds the neighborhood. Two factories, the courtyard and
-bike co-op, both depend on the same solar feed. The application adds
-and removes factories. Plankton starts the feed on first use and runs its
-cleanup when the last consumer disappears. The example simulates the
-connection with log messages.
+bike co-op, both depend on the same solar feed. The feed depends on the
+microgrid. Plankton connects the grid first, keeps both connections alive
+as the co-op comes and goes, and disconnects the feed before the grid
+when the last consumer leaves. Log messages simulate the connections.
 
 ```text
+Microgrid connected
 Solar feed connected
 Seed swap in the courtyard
 Surplus solar! Charge your bike for free
 Seed swap in the courtyard
 Solar feed disconnected
+Microgrid disconnected
 ```
 
 ### One registry, two consumers
@@ -65,7 +67,18 @@ Here is the TypeScript application.
 import { contribute, Facet, factory, Registry, slot } from 'plankton'
 
 const notices = new Facet('notices', (items: readonly string[]) => items)
+const grid = factory({
+  create: () => ({
+    exports: {},
+    start() {
+      console.log('Microgrid connected')
+      return () => console.log('Microgrid disconnected')
+    },
+  }),
+})
+
 const solarFeed = factory({
+  dependencies: { grid },
   create: () => ({
     exports: { surplus: true },
     start() {

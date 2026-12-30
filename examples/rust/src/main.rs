@@ -26,7 +26,16 @@ fn notice(message: &'static str, precedence: Precedence) -> Binding {
 
 fn main() -> Result<(), RegistryError> {
     futures_lite::future::block_on(async {
-        let feed = Factory::new(Dependencies::none(), |(), _| {
+        let grid = Factory::new(Dependencies::none(), |(), _| {
+            Ok(Instance::new(()).on_start_with_cleanup(|| {
+                println!("Microgrid connected");
+                Ok(|| {
+                    println!("Microgrid disconnected");
+                    Ok(())
+                })
+            }))
+        });
+        let feed = Factory::new(grid.dependency("grid"), |_, _| {
             Ok(Instance::new(true).on_start_with_cleanup(|| {
                 println!("Solar feed connected");
                 Ok(|| {

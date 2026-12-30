@@ -33,11 +33,13 @@ function run(dir, command, ...args) {
     stdio: ['ignore', 'pipe', 'inherit'],
   })
 }
-const expected = `Solar feed connected
+const expected = `Microgrid connected
+Solar feed connected
 Seed swap in the courtyard
 Surplus solar! Charge your bike for free
 Seed swap in the courtyard
 Solar feed disconnected
+Microgrid disconnected
 `
 function check(name, output) {
   assert.equal(output, expected, name)

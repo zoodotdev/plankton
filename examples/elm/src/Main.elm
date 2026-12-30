@@ -13,8 +13,12 @@ type alias Notice =
     ( Int, Maybe String, () -> Maybe String )
 
 
+grid =
+    Lifecycle.resource "grid" "Microgrid connected" "Microgrid disconnected"
+
+
 feed =
-    Lifecycle.resource "solar" "Solar feed connected" "Solar feed disconnected"
+    Lifecycle.resourceWith "solar" [ grid ] "Solar feed connected" "Solar feed disconnected"
 
 
 board : String -> Int -> String -> Extension (Lifecycle.State () String) Notice

@@ -1,7 +1,18 @@
 import { contribute, Facet, factory, Registry, slot } from 'plankton'
 
 const notices = new Facet('notices', (items: readonly string[]) => items)
+const grid = factory({
+  create: () => ({
+    exports: {},
+    start() {
+      console.log('Microgrid connected')
+      return () => console.log('Microgrid disconnected')
+    },
+  }),
+})
+
 const solarFeed = factory({
+  dependencies: { grid },
   create: () => ({
     exports: { surplus: true },
     start() {
