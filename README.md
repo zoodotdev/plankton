@@ -16,10 +16,9 @@ Application authors never need to install Lean or write a Lean program.
 | [Forth](libraries/forth) | `plankton.fs` for Gforth snapshots, ordered edits and ownership identities | [main.fs](examples/forth/main.fs) |
 
 These are local packages and source distributions. No registry download of
-Plankton is required. Platform capabilities vary. Forth currently supports
-the snapshot interpreter only. Elm manages pure state. Live subscriptions
-and external resource cleanup are available through the TypeScript and Rust
-registries.
+Plankton is required. Platform capabilities vary. All four support factory leases.
+TypeScript and Rust provide live registries. Elm returns effects from pure
+state transitions. Gforth runs synchronous hooks on snapshot publication.
 
 ## Run an application
 
@@ -28,43 +27,46 @@ panels produce more power than the block needs, the bike co-op posts a
 higher-priority notice under the same key, `marquee`. As clouds roll in,
 the co-op withdraws its notice and the original message reappears.
 
-The courtyard and the bike co-op also use one solar feed. Each is a
-**scope** that can join or leave independently. One **lease** tracks
-the scopes using this feed. The examples simulate connecting and
-disconnecting by printing the actions returned by the library.
+The courtyard and bike co-op each have a board. Both mount the same
+**leased factory** for a solar feed. The first board to mount it opens the
+feed. When the courtyard closes, the co-op keeps the connection alive.
+Changing its notice leaves the feed alone. Closing the last board runs the
+cleanup. The examples use log messages to simulate the connection.
 
 ```text
-Courtyard joins | Solar feed connected
-Seed swap in the courtyard
-Bike co-op joins | Solar feed still live
-Surplus solar! Charge your bike for free
-Courtyard leaves | Solar feed still live
-Seed swap in the courtyard
-Bike co-op leaves | Solar feed disconnected
+Solar feed connected
+Courtyard | Seed swap in the courtyard
+Bike co-op | Surplus solar! Charge your bike for free
+Bike co-op | Seed swap in the courtyard
+Solar feed disconnected
 ```
 
-The notice priority controls what appears on the board. The lease controls
-when to connect and disconnect. Even after the seed swap returns to the
-board, the bike co-op still needs the feed.
+### Declare the resource once
 
-| Library | Report whether a scope holds the lease |
-| --- | --- |
-| TypeScript | `feed.move(scope, present)` |
-| Rust | `feed.move_scope(scope, present)` |
-| Elm | `Lease.move scope present feed` |
-| Forth | `feed scope present lease-move` |
+| Library | Factory declaration | Scope lifetime |
+| --- | --- | --- |
+| [TypeScript](libraries/typescript/src/lease.ts) | `leasedFactory(value, connect)` | Configure and dispose a registry per board |
+| [Rust](libraries/rust/src/lease.rs) | `Factory::leased(value, connect)` | Clone the handle into each registry and await disposal |
+| [Elm](libraries/elm/src/Plankton/Lease.elm) | `Lease.factory "solar" start stop` | Configure and close named boards in one session |
+| [Gforth](libraries/forth/lease.fs) | `' connect leased-factory constant feed` | Publish snapshots into scopes and close the scopes |
 
-Keep one lease per resource instance. TypeScript and Rust update it in
-place. Elm and Forth return the next state alongside the action. A scope
-can hold a lease only once. The host opens the resource on `start`, closes
-it on `stop`, and leaves it alone on `keep` or `idle`. The native examples
-report membership explicitly. The [Lean DSL](#for-maintainers) can also
-declare a lease on a factory for the scoped reference clients.
+The application supplies the connection behavior and decides when boards
+open and close. The library tracks which boards use the feed and decides
+when to run cleanup. TypeScript, Rust and Forth call the cleanup returned
+by the first acquisition. Elm returns the corresponding effect for the host
+to interpret. No application counts holders or handles lease actions.
 
-Here is the TypeScript application’s core loop.
+Reuse the same factory definition to share a resource. Elm identifies the
+definition by its stable key within a session. In the other three languages,
+creating two factories with identical hooks creates two independent resources.
+The [implementation notes](language/README.md#native-factory-leases) explain
+the lifetime and failure semantics.
+
+In TypeScript, `await using` closes the courtyard registry at the end of the
+inner block. The bike co-op registry lives until the module finishes.
 
 ```ts
-import { contribute, Facet, Lease, Registry } from 'plankton'
+import { contribute, Facet, leasedFactory, Registry } from 'plankton'
 
 const notices = new Facet('notices', (items: readonly string[]) => items)
 const seedSwap = contribute(notices, () => 'Seed swap in the courtyard', {
@@ -79,36 +81,23 @@ const freeCharging = contribute(
   }
 )
 
-const app = new Registry()
-const feed = new Lease<string>()
-const status = {
-  start: 'connected',
-  keep: 'still live',
-  stop: 'disconnected',
-  idle: 'offline',
+const feed = leasedFactory('Solar feed', (name) => {
+  console.log(`${name} connected`)
+  return () => console.log(`${name} disconnected`)
+})
+
+await using bikes = new Registry()
+{
+  await using courtyard = new Registry()
+  await courtyard.configure([feed, seedSwap])
+  console.log('Courtyard |', courtyard.get(notices).join(', '))
+
+  await bikes.configure([feed, seedSwap, freeCharging])
+  console.log('Bike co-op |', bikes.get(notices).join(', '))
 }
 
-function move(scope: string, present: boolean) {
-  const action = feed.move(scope, present)
-  console.log(
-    `${scope} ${present ? 'joins' : 'leaves'} | Solar feed ${status[action]}`
-  )
-}
-
-try {
-  for (const [scope, present, extensions] of [
-    ['Courtyard', true, [seedSwap]],
-    ['Bike co-op', true, [seedSwap, freeCharging]],
-    ['Courtyard', false, [seedSwap]],
-  ] as const) {
-    await app.configure(extensions)
-    move(scope, present)
-    console.log(app.get(notices).join(', '))
-  }
-  move('Bike co-op', false)
-} finally {
-  await app.dispose()
-}
+await bikes.configure([feed, seedSwap])
+console.log('Bike co-op |', bikes.get(notices).join(', '))
 ```
 
 Run any one of the following from the repository root.

@@ -1,6 +1,4 @@
-use plankton::{
-    Binding, BindingOptions, Facet, Lease, LeaseAction, Precedence, Registry, RegistryError,
-};
+use plankton::{Binding, BindingOptions, Facet, Factory, Precedence, Registry, RegistryError};
 
 struct Notices;
 
@@ -23,38 +21,33 @@ fn notice(message: &'static str, precedence: Precedence) -> Binding {
     )
 }
 
-fn publish(feed: &mut Lease<&'static str>, scope: &'static str, present: bool) {
-    let status = match feed.move_scope(scope, present) {
-        LeaseAction::Start => "connected",
-        LeaseAction::Keep => "still live",
-        LeaseAction::Stop => "disconnected",
-        LeaseAction::Idle => "offline",
-    };
-    let event = if present { "joins" } else { "leaves" };
-    println!("{scope} {event} | Solar feed {status}");
-}
-
 fn main() -> Result<(), RegistryError> {
     futures_lite::future::block_on(async {
-        let mut app = Registry::new();
-        let mut feed = Lease::default();
-        for (scope, present, solar_surplus) in [
-            ("Courtyard", true, false),
-            ("Bike co-op", true, true),
-            ("Courtyard", false, false),
-        ] {
-            let mut extensions =
-                vec![notice("Seed swap in the courtyard", Precedence::Default).into()];
-            if solar_surplus {
-                extensions.push(
-                    notice("Surplus solar! Charge your bike for free", Precedence::High).into(),
-                );
-            }
-            app.configure(extensions).await?;
-            publish(&mut feed, scope, present);
-            println!("{}", app.get::<Notices>().join(", "));
-        }
-        publish(&mut feed, "Bike co-op", false);
-        app.dispose().await
+        let feed = Factory::leased("Solar feed", |&name| {
+            println!("{name} connected");
+            Ok(move || {
+                println!("{name} disconnected");
+                Ok(())
+            })
+        });
+        let seed_swap = || notice("Seed swap in the courtyard", Precedence::Default).into();
+        let charging = notice("Surplus solar! Charge your bike for free", Precedence::High);
+
+        let mut courtyard = Registry::new();
+        let mut bikes = Registry::new();
+        courtyard
+            .configure(vec![feed.clone().into(), seed_swap()])
+            .await?;
+        println!("Courtyard | {}", courtyard.get::<Notices>().join(", "));
+
+        bikes
+            .configure(vec![feed.clone().into(), seed_swap(), charging.into()])
+            .await?;
+        println!("Bike co-op | {}", bikes.get::<Notices>().join(", "));
+
+        courtyard.dispose().await?;
+        bikes.configure(vec![feed.into(), seed_swap()]).await?;
+        println!("Bike co-op | {}", bikes.get::<Notices>().join(", "));
+        bikes.dispose().await
     })
 }

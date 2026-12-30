@@ -33,13 +33,11 @@ function run(dir, command, ...args) {
     stdio: ['ignore', 'pipe', 'inherit'],
   })
 }
-const expected = `Courtyard joins | Solar feed connected
-Seed swap in the courtyard
-Bike co-op joins | Solar feed still live
-Surplus solar! Charge your bike for free
-Courtyard leaves | Solar feed still live
-Seed swap in the courtyard
-Bike co-op leaves | Solar feed disconnected
+const expected = `Solar feed connected
+Courtyard | Seed swap in the courtyard
+Bike co-op | Surplus solar! Charge your bike for free
+Bike co-op | Seed swap in the courtyard
+Solar feed disconnected
 `
 function check(name, output) {
   assert.equal(output, expected, name)

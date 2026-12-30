@@ -6,6 +6,10 @@ shows how to use dictionary addresses as facet and binding identities.
 
 | Word | Stack effect | Behavior |
 | --- | --- | --- |
+| `leased-factory` | `acquire-xt -- row` | Create a reusable factory row. The acquisition word returns a cleanup execution token. |
+| `lease-scope` | `-- scope` | Allocate a board with no published factories |
+| `scope-publish` | `scope snapshot --` | Reconcile mounted factory rows and run first and last hooks |
+| `scope-close` | `scope --` | Remove all holders belonging to this scope |
 | `lease-move` | `holders scope present -- next action` | Start with zero holders. Pass a flag and carry the returned map forward. |
 | `initial` | `-- snapshot` | Start empty |
 | `input` | `handle token rank key value -- row` | Construct a contribution, with zero for an absent key |
@@ -15,5 +19,8 @@ shows how to use dictionary addresses as facet and binding identities.
 | `birth@` | `snapshot identity -- stamp-or-zero` | Read an owner’s birth revision |
 
 The [implementation notes](../../targets/forth/README.md) describe splice
-batches, the 128 MiB arena and the limits of snapshot ownership. The library
-does not schedule callbacks or dispose external resources.
+batches, the 128 MiB arena and the limits of snapshot ownership. Use nonnegative
+input handles. Negative handles are reserved for owner rows. Pass the same
+factory row to every snapshot that needs its resource. The acquire word
+`( -- cleanup-xt )` and cleanup word `( -- )` must complete synchronously
+without throwing or publishing recursively. Close scopes before arena reuse.

@@ -1322,6 +1322,45 @@ after trying sibling cleanups. [Tests](conformance/scopes.ts) compare each
 backend with 324 subscription histories and 729 six-step histories of
 absence and two token identities while a second scope stays pinned.
 
+### Native factory leases
+
+The [native applications](../README.md#declare-the-resource-once) use a
+resource factory as a stable identity shared by multiple boards. A factory
+mount in one registry is one holder, even when reachable along several
+paths. A retained mount contributes no new holder. A published removal or
+scope close relinquishes that holder. The same factory can start again after
+the pool drains.
+
+[GenerateLeases.lean](GenerateLeases.lean) emits the holder sets, transition
+table, hook dispatch and native adapters. [SharedOwnership.lean](SharedOwnership.lean)
+proves `onChange_correct` for any set of holders and publication. Omitting
+unchanged scope memberships preserves the observable hook. `releaseOnlyLast`
+characterizes the final release over an arbitrary finite history. The native
+registry adapters and the effects hosts actually perform are tested separately.
+The proofs assume that publications correctly describe which scopes hold a
+resource and that acquisitions succeed.
+
+- TypeScript and Rust use ordinary factory dependencies and post-publication
+  startup. A failed graph construction never starts a lease. Failed startup
+  removes the provisional holder and reports the error through the registry.
+  A failed mount needs removal and remount to retry in the same registry.
+  The factory exports the supplied value. Its synchronous hook opens a
+  resource associated with that value. Await registry disposal even on errors.
+- Elm's `Lease.configure` publishes only successful registries. A session
+  compares mounted factory states by key, including dependencies. Declare
+  a stable key for each resource and use `Lease.Local` for ordinary state.
+  Retain the returned session and interpret the effects in order. Close each
+  board with `Lease.close`. Discarding an Elm value cannot execute a cleanup.
+- Forth keeps snapshots pure until `scope-publish`. The adapter traverses the
+  published rows and compares distinct leased factories with the prior
+  publication. Only explicit leased rows count. Captured numeric identities
+  alone carry no hooks. Close scopes before resetting the arena. The callbacks
+  must be synchronous and infallible.
+
+These helpers cover shared resources associated with one stable factory.
+The reference client's versioned pools below can additionally distinguish
+multiple historical instances of the same named factory.
+
 ### Declaring a shared resource
 
 [The shared workspace](Workspace.lean) marks each factory that needs a

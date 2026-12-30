@@ -13,62 +13,47 @@ type alias Notice =
     ( Int, Maybe String, () -> Maybe String )
 
 
-seedSwap : Extension () Notice
+seedSwap : Extension (Lease.State () String) Notice
 seedSwap =
     Binding ( 1, Just "marquee", \() -> Just "Seed swap in the courtyard" )
 
 
-freeCharging : Extension () Notice
+freeCharging : Extension (Lease.State () String) Notice
 freeCharging =
     Binding ( 0, Just "marquee", \() -> Just "Surplus solar! Charge your bike for free" )
 
 
-status action =
-    case action of
-        Lease.Start ->
-            "connected"
-
-        Lease.Keep ->
-            "still live"
-
-        Lease.Stop ->
-            "disconnected"
-
-        Lease.Idle ->
-            "offline"
+feed =
+    Mount (Lease.factory "solar" "Solar feed connected" "Solar feed disconnected")
 
 
-publish ( scope, present, extensions ) ( registry, feed, messages ) =
-    Plankton.configure extensions registry
+showBoard name items ( current, log ) =
+    Lease.configure name items current
         |> Result.map
-            (\next ->
+            (\( next, effects ) ->
                 let
-                    ( updated, action ) =
-                        Lease.move scope present feed
-
-                    event =
-                        if present then
-                            " joins"
-
-                        else
-                            " leaves"
-
-                    line =
-                        scope ++ event ++ " | Solar feed " ++ status action
-
-                    selected =
-                        Plankton.collect (\_ notice -> Just notice) Policy.effective next
+                    notices =
+                        Lease.registry name next
+                            |> Plankton.collect (\_ notice -> Just notice) Policy.effective
                 in
-                ( next, updated, messages ++ (line :: selected) )
+                ( next, log ++ effects ++ [ name ++ " | " ++ String.join ", " notices ] )
             )
 
 
-history =
-    [ ( "Courtyard", True, [ seedSwap ] )
-    , ( "Bike co-op", True, [ seedSwap, freeCharging ] )
-    , ( "Courtyard", False, [ seedSwap ] )
-    , ( "Bike co-op", False, [] )
-    ]
+closeBoard name ( current, log ) =
+    let
+        ( next, effects ) =
+            Lease.close name current
+    in
+    ( next, log ++ effects )
+
+
+day =
+    showBoard "Courtyard" [ feed, seedSwap ] ( Lease.session, [] )
+        |> Result.andThen (showBoard "Bike co-op" [ feed, seedSwap, freeCharging ])
+        |> Result.map (closeBoard "Courtyard")
+        |> Result.andThen (showBoard "Bike co-op" [ feed, seedSwap ])
+        |> Result.map (closeBoard "Bike co-op")
 
 
 main : Program () () Never
@@ -76,8 +61,8 @@ main =
     Platform.worker
         { init =
             \() ->
-                case List.foldl (Result.andThen << publish) (Ok ( Plankton.empty, Lease.empty, [] )) history of
-                    Ok ( _, _, messages ) ->
+                case day of
+                    Ok ( _, messages ) ->
                         ( (), report messages )
 
                     Err _ ->

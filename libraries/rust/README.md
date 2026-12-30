@@ -15,6 +15,14 @@ sidebar replacement, a diagnostics feature flag, and outline plugin toggles. The
 outline off, let the document change, and restore the outline for the current
 title. See the [example](examples/document_workspace.rs).
 
+## Leased factories
+
+`Factory::leased(value, connect)` creates a factory that shares one resource across
+registries. Reuse the same factory handle in every registry. The first
+published mount calls `connect` with the value. The final removal invokes
+the returned synchronous cleanup. No consumer has to maintain a count.
+Await each registry's disposal. See the [solar feed](../../README.md#declare-the-resource-once).
+
 ## Contracts
 
 A `Facet` marker type declares its `Input`, `Output`, and combiner.

@@ -8,27 +8,25 @@ create marquee 0 ,
 : show-notices ( snapshot -- )
   notices facet@ begin dup while dup @ execute tail dup if ." , " then repeat drop cr ;
 
-create courtyard 0 ,
-create bike-coop 0 ,
-: show-feed { feed scope present -- next }
-  scope courtyard = if ." Courtyard" else ." Bike co-op" then
-  present if ."  joins" else ."  leaves" then ."  | Solar feed "
-  feed scope present lease-move case
-    lease-start of ." connected" endof
-    lease-keep of ." still live" endof
-    lease-stop of ." disconnected" endof
-    lease-idle of ." offline" endof
-  endcase cr ;
+: disconnect ( -- ) ." Solar feed disconnected" cr ;
+: connect ( -- cleanup ) ." Solar feed connected" cr ['] disconnect ;
+' connect leased-factory constant feed
 
 : main ( -- )
-  initial 1 notices Normal marquee ['] seed-swap input insert-first { original }
-  0 courtyard true show-feed
-  original show-notices
-  original 2 notices High marquee ['] free-charging input insert-first { edited }
-  bike-coop true show-feed
-  edited show-notices
-  courtyard false show-feed
-  edited remove-first show-notices
-  bike-coop false show-feed drop ;
+  lease-scope { courtyard } lease-scope { bikes }
+  initial feed insert-first
+  1 notices Normal marquee ['] seed-swap input insert-first { morning }
+  courtyard morning scope-publish
+  ." Courtyard | " morning show-notices
+
+  morning 2 notices High marquee ['] free-charging input insert-first { midday }
+  bikes midday scope-publish
+  ." Bike co-op | " midday show-notices
+
+  courtyard scope-close
+  midday remove-first { evening }
+  bikes evening scope-publish
+  ." Bike co-op | " evening show-notices
+  bikes scope-close ;
 
 main bye

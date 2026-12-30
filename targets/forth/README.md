@@ -6,8 +6,10 @@ and lets callers choose when to read it. There is no event loop. A Forth
 host with a callback queue could make a different scheduling choice.
 
 This target implements the adaptive tape and ordered transaction protocol.
-It has no workspace emitter, subscription API or resource acquisition hooks.
-Owner births model identity across changes. They do not acquire OS resources.
+Owner births model identity across changes. Publishing a snapshot to a
+[lease scope](../../libraries/forth/README.md) also runs the synchronous
+resource hooks of explicitly leased factories. There is no workspace
+emitter or live subscription API.
 
 ## Try it
 
