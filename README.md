@@ -108,6 +108,7 @@ on finite cases.
 See [CONTRIBUTING.md](CONTRIBUTING.md) to build the models, regenerate
 the libraries, or run the tests and benchmarks.
 
+- [Unified replacement theorem](language/README.md#unified-replacement-theorem) and [Lean proof](language/Unified.lean)
 - [Related work on ordered contributions, ownership and incremental reconciliation](docs/related-work.md)
 - [When can a replacement reuse later siblings?](language/README.md#dynamic-checkpoint-reuse) See the [proof](language/Checkpoint.lean) and [counterexamples](language/CheckpointTests.lean).
 - [Cleanup across resources](language/README.md#cleanup-across-resources) and [replacement and rollback proofs](language/CleanupOrder.lean)

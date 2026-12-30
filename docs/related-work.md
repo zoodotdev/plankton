@@ -6,6 +6,11 @@ A focused review of prior work against Plankton revision `adcfd39`, 30 December 
 
 **The narrower question remains open.** No source examined here establishes the same correspondence between a globally ordered registry, independent facet sequences plus resource demands, and an incremental interpreter, observing both hidden bindings and resource generations across edits. The closest mathematical precedent for discarding global order is classical trace theory. The interesting design choice is which observations and edits the registry promises to preserve.
 
+**Follow-up.** The [unified replacement theorem](../language/README.md#unified-replacement-theorem)
+now connects the models for a fixed replacement site with explicit resource
+captures. The review below describes the earlier revision. Native effect
+traces and partial construction failures remain outside the new theorem.
+
 ## A test for a close precedent
 
 Consider two editor extensions. Both contribute an Escape handler with the same selection key. They have distinct occurrence handles. The drawing tool has higher priority than the default handler. Both roots demand the same input connection.

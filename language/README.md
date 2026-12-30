@@ -235,6 +235,54 @@ performance. The local interpreter scans the finite directory to validate
 handles. Run `lake build LocalTests` from this directory to check the proofs
 and executable examples.
 
+## Unified replacement theorem
+
+[Plankton.Unified.unified](Unified.lean) starts with a history of replacement
+child lists at one owner. Pick any prefix and the next edit. Given a successful
+fixed prefix plan, the following hold for that edit, including the first one.
+
+1. Checkpoint replay and full planning produce the same ordered definitions
+   or planning error throughout the history.
+2. The incremental cache and facet-local interpreter agree with reference
+   replay on revision, lookup by handle (including hidden contributions),
+   effective lists and resource birth revisions.
+3. A successful publication advances the whole draft at once. Rejection
+   preserves the previous reference state, including its revision.
+4. The lifecycle queue releases each disappearing instance exactly once.
+   On commit it draws from the old set. On abort it draws from the provisional
+   set. A transitive dependency of a queued consumer is either still live
+   after settlement or strictly later in that queue.
+
+The key invariant is `World.aligned`. A resource id belongs to the mounted
+plan exactly when its birth is present. This ties the disposal statement to
+what a registry client can observe. For example, if two tools capture the
+same connection, replacing one with the other in a single publication
+preserves the connection's birth. An intervening empty publication releases
+it and the next acquisition gets a new birth.
+
+### Model boundary
+
+A `Site` fixes the graph, selection environment, active path, pending frames,
+fuel and pure mappings for one replacement site. Changing the owner or
+continuation starts a new history. Definitions emit sampled contributions
+and request resource ids independently. A second planner walk expands
+resource roots through explicit constructor captures. Every acquired id
+becomes one live demand, including transitive dependencies. This preserves
+occupancy without tracking which root supplied each path. Changing captures
+requires a fresh id. Equal resource ids mean shared ownership even when
+the requesting definitions differ.
+
+Planning failures happen before construction. A host rejection or duplicate
+handle unwinds a fully planned draft. The model omits failures halfway
+through construction, exceptions in disposers and external effects.
+Both paths use the same resource planner and publication policy. Each
+accepted draft uses a full-width splice, so this proof gives no bound on
+work avoided. It does not verify a native backend or prove that a host
+supplies the intended captures.
+
+Run `lake build UnifiedTests` here for the theorem and
+[executable examples](UnifiedTests.lean).
+
 ## One algebra of change
 
 [Change.lean](Change.lean) models an ordered sequence after dependency

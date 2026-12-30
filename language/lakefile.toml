@@ -1,5 +1,5 @@
 name = "plankton"
-defaultTargets = ["Activation", "Publication", "CheckpointTests", "Checkpoint", "Acquisition", "PersistentCleanup", "Repair", "ResourceOrder", "CleanupOrder", "OwnershipEquivalence", "LocalTests", "GenerateTape", "StableOrder", "IndexIR", "ChangeCases", "OrderedCode", "Ordered", "TapePolicy", "Complexity", "MeasuredTests", "Adaptive", "IndexedEngine", "Measured", "MeasuredTree", "IndexedTests", "IndexedBench", "Indexed", "IndexedCursor", "IncrementalTests", "IncrementalBench", "Incremental", "ChangeExample", "Change", "Independence", "Algebra", "PlanktonPrelude", "PlanktonStdLib", "NativeScopes", "SharedOwnership", "VersionScope", "TypeScriptPlatforms", "TypeScriptSnapshots", "Profiles", "TypeScriptSync", "TinyPulse", "Synchronous", "Plankton", "Workspace", "TypeScript", "TypeScriptRuntime", "RuntimeIR", "TypeScriptIR", "Diagram", "Rust", "Elm", "Interface", "Platform", "Platforms", "Link", "WorkspaceHosts", "Portability", "Laws", "Conformance", "RegistryLaws", "Planning", "Lifecycle", "Instructions"]
+defaultTargets = ["UnifiedTests", "Unified", "Activation", "Publication", "CheckpointTests", "Checkpoint", "Acquisition", "PersistentCleanup", "Repair", "ResourceOrder", "CleanupOrder", "OwnershipEquivalence", "LocalTests", "GenerateTape", "StableOrder", "IndexIR", "ChangeCases", "OrderedCode", "Ordered", "TapePolicy", "Complexity", "MeasuredTests", "Adaptive", "IndexedEngine", "Measured", "MeasuredTree", "IndexedTests", "IndexedBench", "Indexed", "IndexedCursor", "IncrementalTests", "IncrementalBench", "Incremental", "ChangeExample", "Change", "Independence", "Algebra", "PlanktonPrelude", "PlanktonStdLib", "NativeScopes", "SharedOwnership", "VersionScope", "TypeScriptPlatforms", "TypeScriptSnapshots", "Profiles", "TypeScriptSync", "TinyPulse", "Synchronous", "Plankton", "Workspace", "TypeScript", "TypeScriptRuntime", "RuntimeIR", "TypeScriptIR", "Diagram", "Rust", "Elm", "Interface", "Platform", "Platforms", "Link", "WorkspaceHosts", "Portability", "Laws", "Conformance", "RegistryLaws", "Planning", "Lifecycle", "Instructions"]
 
 [[lean_lib]]
 name = "Plankton"
@@ -217,3 +217,9 @@ name = "Publication"
 
 [[lean_lib]]
 name = "Activation"
+
+[[lean_lib]]
+name = "Unified"
+
+[[lean_lib]]
+name = "UnifiedTests"
